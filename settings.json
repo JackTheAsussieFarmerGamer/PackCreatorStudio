@@ -1,0 +1,20 @@
+{
+  "dark": true,
+  "default_version": "1.21.1",
+  "default_loader": "NeoForge",
+  "output_folder": "C:\\Users\\jackb\\Downloads\\exported_pack",
+  "cache_dir": "C:\\Users\\jackb\\AppData\\Local\\PackCreatorStudio\\downloads",
+  "download_workers": 8,
+  "options": {
+    "server_mode": true,
+    "strip_client_mods": true,
+    "include_optional": true,
+    "download_mods": true,
+    "include_overrides": true,
+    "dedupe": true,
+    "extra_files": false,
+    "write_report": true,
+    "compress": false,
+    "warn_overwrite": true
+  }
+}
