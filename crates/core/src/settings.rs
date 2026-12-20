@@ -164,11 +164,11 @@ mod tests {
     fn bad_values_keep_the_default() {
         let mut settings = Settings::default();
         let problems = settings
-            .merge_text(r#"{"memory_mb": 5, "client_mods": "explode", "nonsense": 1, "start_sh": false}"#)
+            .merge_text(r#"{"download_workers": 500, "client_mods": "explode", "nonsense": 1, "build_report": false}"#)
             .unwrap();
         assert_eq!(problems.len(), 3);
-        assert_eq!(settings.number("memory_mb"), 4096);
-        assert!(!settings.on("start_sh"));
+        assert_eq!(settings.number("download_workers"), 8);
+        assert!(!settings.on("build_report"));
         assert!(settings.merge_text("[]").is_err());
     }
 
@@ -184,10 +184,10 @@ mod tests {
     #[test]
     fn reads_command_line_text() {
         let mut settings = Settings::default();
-        settings.set_text("start_bat", "off").unwrap();
-        settings.set_text("memory_mb", "8192").unwrap();
-        assert!(!settings.on("start_bat"));
-        assert_eq!(settings.number("memory_mb"), 8192);
-        assert!(settings.set_text("memory_mb", "lots").is_err());
+        settings.set_text("build_report", "off").unwrap();
+        settings.set_text("download_workers", "4").unwrap();
+        assert!(!settings.on("build_report"));
+        assert_eq!(settings.number("download_workers"), 4);
+        assert!(settings.set_text("download_workers", "lots").is_err());
     }
 }

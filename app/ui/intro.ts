@@ -68,9 +68,9 @@ export function playIntro(): Promise<void> {
 const TOUR: { page: string; title: string; text: string }[] = [
   { page: 'pack', title: 'Drop in a pack', text: 'Drag in a Modrinth .mrpack or a CurseForge .zip. The name, Minecraft version and loader fill themselves in.' },
   { page: 'mods', title: 'Review the mods', text: 'Mods that only work on a player’s computer are removed, and each one says why. Change any you disagree with.' },
-  { page: 'options', title: 'Check the settings', text: 'Set the memory, player limit and how the loader gets installed. The defaults are fine for most packs.' },
-  { page: 'export', title: 'Export the zip', text: 'One button makes the server zip and saves it to your Downloads folder.' },
-  { page: 'export', title: 'Upload it and press start', text: 'Unpack the zip in an empty server folder, or upload it to your host. Then press start.' },
+  { page: 'options', title: 'Check the settings', text: 'Choose where files get saved and which mods are left out. The defaults are fine for most packs.' },
+  { page: 'export', title: 'Export server.jar', text: 'One button makes a single file and saves it to your Downloads folder.' },
+  { page: 'export', title: 'Upload it and press start', text: 'Put server.jar in an empty server folder. When it starts, it downloads the mods and the loader by itself.' },
 ];
 
 /** Shows each screen in turn. Nothing has to be followed. */

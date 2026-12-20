@@ -7,7 +7,7 @@
 use packstudio_core::data::Data;
 use packstudio_core::plan::Plan;
 use packstudio_core::settings::{Settings, DEFINITIONS};
-use packstudio_core::{export, http, java, loaders, pack, plan, update, versions, Ctx, APP_VERSION, REPO};
+use packstudio_core::{export, http, loaders, pack, plan, update, versions, Ctx, APP_VERSION, REPO};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -77,7 +77,6 @@ fn start(state: State<App>) -> Value {
         "repo": format!("https://github.com/{REPO}"),
         "settings": state.settings.lock().unwrap().values(),
         "definitions": *DEFINITIONS,
-        "presets": Data::load().presets,
         "loaders": loaders::all().iter().map(|l| json!({ "id": l.id, "name": l.name })).collect::<Vec<_>>(),
         "downloads": packstudio_core::paths::downloads_dir(),
         // "Open with" hands the pack over as the first argument.
@@ -212,36 +211,27 @@ fn loader_versions(app: AppHandle, state: State<App>, loader: String, minecraft:
     versions::loader(&state.ctx(&app), def, &minecraft).map_err(explain)
 }
 
-/// What the export screen has to ask about first.
-#[tauri::command(async)]
+/// Where the file will go, and whether the user has to agree to replace one.
+#[tauri::command]
 fn prepare(app: AppHandle, state: State<App>) -> Answer {
     let ctx = state.ctx(&app);
-    let (path, minecraft, loader) = state.with_plan(|plan| Ok((export::output_path(&ctx, plan, None), plan.minecraft.clone(), plan.loader.clone())))?;
-    let installs = ctx.settings.text("install_mode") == "export" && !loader.is_empty() && !minecraft.is_empty();
-    let need = if installs {
-        Some(java::need(&ctx, loaders::get(&loader).and_then(|l| l.java(&ctx, &minecraft)).map_err(explain)?))
-    } else {
-        None
-    };
-    Ok(json!({ "exists": path.exists() && ctx.settings.on("ask_replace"), "path": path, "java": need }))
+    let path = state.with_plan(|plan| Ok(export::output_path(&ctx, plan, None)))?;
+    Ok(json!({ "exists": path.exists() && ctx.settings.on("ask_replace"), "path": path }))
 }
 
 #[tauri::command(async)]
-fn export_pack(app: AppHandle, state: State<App>, accept_eula: bool, replace: bool, allow_java: bool) -> Answer<export::Done> {
+fn export_pack(app: AppHandle, state: State<App>, accept_eula: bool, replace: bool) -> Answer<export::Done> {
     let ctx = state.job(&app);
-    let allow_java = allow_java || ctx.settings.text("java_download") == "always";
     // Taken out while working, so the rest of the app never waits for the lock.
     let plan = state.plan.lock().unwrap().take().ok_or("Choose a pack first.")?;
-    let options = export::Options { accept_eula, replace, allow_java, output: None };
+    let options = export::Options { accept_eula, replace, output: None };
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| export::run(&ctx, &plan, &options)));
     *state.plan.lock().unwrap() = Some(plan);
     let done = result
         .map_err(|_| "Something unexpected went wrong. Please check for an app update, or report it on GitHub.".to_string())?
         .map_err(explain)?;
     let mut made = state.made.lock().unwrap();
-    made.push(done.zip.clone());
-    made.extend(done.report.clone());
-    made.extend(done.folder.clone());
+    made.push(done.file.clone());
     Ok(done)
 }
 
@@ -318,8 +308,8 @@ fn folder_size(folder: &Path) -> u64 {
 }
 
 /// The parts of the cache that can be downloaded again.
-fn cache_parts(http: &http::Http) -> [PathBuf; 2] {
-    [http.cache.join("files"), http.cache.join("java")]
+fn cache_parts(http: &http::Http) -> [PathBuf; 1] {
+    [http.cache.join("files")]
 }
 
 #[tauri::command(async)]

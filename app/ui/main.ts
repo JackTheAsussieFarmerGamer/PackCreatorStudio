@@ -21,9 +21,8 @@ type Filter = 'all' | Entry['decision'];
 let filter = 'all' as Filter;
 let search = '';
 let eula = false;
-let ask: 'java' | 'replace' | null = null;
+let ask = false; // waiting for an answer about replacing a file
 let ready: Awaited<ReturnType<typeof api.prepare>> | null = null;
-let allowJava = false;
 let done: Done | null = null;
 let log: { level: string; text: string }[] = [];
 let modsChanged = false; // a setting changed that the mod list depends on
@@ -46,7 +45,7 @@ function go(to: Page) {
   if (busy) return;
   if (STEPS.some(([p]) => p === page)) before = page;
   page = to;
-  ask = null;
+  ask = false;
   render();
   main.scrollTop = 0;
 }
@@ -93,7 +92,7 @@ function drawFooter() {
   const missing = plan?.entries.filter((e) => e.decision === 'missing').length ?? 0;
   if (page === 'mods' && missing) buttons.push(h('p', { class: 'muted' }, `${plural(missing, 'mod')} will be left out until you add ${missing === 1 ? 'it' : 'them'}`));
   if (busy) buttons.push(h('button', { onclick: () => { void api.cancel(); } }, 'Cancel'));
-  else if (page === 'export') buttons.push(!ask && !done && h('button', { class: 'primary', disabled: !plan, onclick: () => runExport() }, 'Export server zip'));
+  else if (page === 'export') buttons.push(!ask && !done && h('button', { class: 'primary', disabled: !plan, onclick: () => runExport() }, 'Export server.jar'));
   else buttons.push(h('button', { class: 'primary', disabled: !plan || (page === 'pack' && !targetReady()), onclick: () => go(STEPS[at + 1][0]) }, `Next: ${STEPS[at + 1][1]}`));
   footer.replaceChildren(...buttons.filter(Boolean) as Node[]);
 }
@@ -181,7 +180,7 @@ function packView(): Child[] {
   if (busy) return [heading('Choose a pack'), progressView()];
   if (!plan) {
     return [
-      heading('Turn a modpack into a server', 'You get one zip. Put it on an empty server and press start.'),
+      heading('Turn a modpack into a server', 'You get one file. Put it on an empty server, press start, and the server sets itself up.'),
       error(),
       h('div', { class: 'drop' }, h('p', { class: 'big' }, 'Drop your modpack here'), h('p', { class: 'muted' }, 'A Modrinth .mrpack or a CurseForge .zip'), buttons),
     ];
@@ -317,87 +316,75 @@ async function replanIfNeeded() {
 
 const optionsView = (): Child[] => busy ? [heading('Settings'), progressView()] : [
   heading('Settings', 'The defaults suit most packs. Your changes are saved for next time.'), error(),
-  group(start, 'Server', change), group(start, 'Mods', change), group(start, 'Export', change),
+  group(start, 'Mods', change), group(start, 'Export', change),
 ];
 
 // ---------------------------------------------------------------- 4. export
 
 async function runExport(replace = false) {
-  ask = null;
+  ask = false;
   done = null;
   log = [];
   ready = (await work('Getting ready', () => api.prepare())) ?? null;
   if (!ready) return;
-  const java = ready.java && !ready.java.found && !allowJava;
-  if (java && start.settings.java_download === 'ask') ask = 'java';
-  else if (ready.exists && !replace) ask = 'replace';
+  ask = ready.exists && !replace;
   if (ask) {
     render();
     main.querySelector<HTMLElement>('.ask button')?.focus();
     return;
   }
-  const result = await work('Starting', () => api.exportPack(eula, replace || !ready!.exists, allowJava));
+  const result = await work('Starting', () => api.exportPack(eula, replace));
   if (result) done = result;
   render();
 }
 
 function exportView(): Child[] {
-  if (!plan) return [heading('Export', 'This is where the finished zip gets made.')];
-  if (busy) return [heading('Making your server zip'), progressView(), logView()];
+  if (!plan) return [heading('Export', 'This is where the finished file gets made.')];
+  if (busy) return [heading('Making your server.jar'), progressView(), logView()];
   if (done) return doneView(done);
   const kept = plan.entries.filter((e) => e.decision === 'keep').length;
   const loader = start.loaders.find((l) => l.id === plan!.loader)?.name;
-  const firstBoot = start.settings.install_mode === 'first_boot';
   return [
     heading('Export'),
     error(),
-    ask === 'java' && ready?.java && h('div', { class: 'box ask', role: 'alertdialog', 'aria-label': 'Java needed' },
-      h('h2', {}, `Download Java ${ready.java.version}?`),
-      h('p', {}, `Installing ${loader} needs Java ${ready.java.version}, and it isn’t on this computer. The app can use its own private copy${ready.java.size ? ` (${size(ready.java.size)})` : ''}. Nothing else on your computer changes.`),
-      h('div', { class: 'row' },
-        h('button', { class: 'primary', onclick: () => { allowJava = true; void runExport(); } }, 'Download and export'),
-        h('button', { onclick: async () => { await change('install_mode', 'first_boot'); void runExport(); } }, 'Install the loader on the server instead'),
-        h('button', { class: 'quiet', onclick: () => { ask = null; render(); } }, 'Cancel'))),
-    ask === 'replace' && ready && h('div', { class: 'box ask', role: 'alertdialog', 'aria-label': 'File exists' },
-      h('h2', {}, 'Replace the old zip?'), h('p', { class: 'path' }, `${ready.path} already exists.`),
-      h('div', { class: 'row' }, h('button', { class: 'primary', onclick: () => runExport(true) }, 'Replace it'), h('button', { class: 'quiet', onclick: () => { ask = null; render(); } }, 'Cancel'))),
+    ask && ready && h('div', { class: 'box ask', role: 'alertdialog', 'aria-label': 'File exists' },
+      h('h2', {}, 'Replace the old file?'), h('p', { class: 'path' }, `${ready.path} already exists.`),
+      h('div', { class: 'row' }, h('button', { class: 'primary', onclick: () => runExport(true) }, 'Replace it'), h('button', { class: 'quiet', onclick: () => { ask = false; render(); } }, 'Cancel'))),
     h('ul', { class: 'summary' },
       h('li', {}, `${plan.name} for Minecraft ${plan.minecraft}`),
-      h('li', {}, loader ? `${loader} ${plan.loader_version}, installed ${firstBoot ? 'when the server first starts' : 'inside the zip'}` : 'Plain Minecraft, without a mod loader'),
+      h('li', {}, loader ? `${loader} ${plan.loader_version}, which the server installs by itself` : 'Plain Minecraft, without a mod loader'),
       h('li', {}, plural(kept, 'mod')),
-      h('li', { class: 'path' }, `Saved to ${start.settings.output_folder || start.downloads}`)),
+      h('li', { class: 'path' }, `Saved in ${start.settings.output_folder || start.downloads}`)),
     h('div', { class: 'box' },
       h('label', { class: 'check' },
         h('input', { type: 'checkbox', name: 'eula', checked: eula, onchange: (e: Event) => { eula = (e.target as HTMLInputElement).checked; render(); } }),
         h('span', {}, 'I have read and accept the Minecraft EULA')),
       h('p', { class: 'help' }, link('https://aka.ms/MinecraftEULA', 'Read the EULA')),
       h('p', { class: eula ? 'help' : 'warn' }, eula ? 'The server can start by itself.' : 'Without this, the server stops the first time it starts, until you edit eula.txt.')),
-    !firstBoot && loader && h('p', { class: 'muted' }, 'This zip will contain Mojang’s server files. Use it for your own server, and don’t share it publicly.'),
   ];
 }
 
 function doneView(d: Done): Child[] {
   return [
-    heading('Your server zip is ready', `${size(d.size)}, with ${plural(d.mods, 'mod')}`),
-    h('p', { class: 'path box' }, d.zip),
+    heading('Your server.jar is ready', `${size(d.size)}. The server downloads the ${plural(d.mods, 'mod')} itself.`),
+    h('p', { class: 'path box' }, d.file),
     h('div', { class: 'row' },
-      h('button', { class: 'primary', onclick: () => api.showFile(d.zip).catch((e) => tell(String(e))) }, icon('folder'), 'Show the zip'),
+      h('button', { class: 'primary', onclick: () => api.showFile(d.file).catch((e) => tell(String(e))) }, icon('folder'), 'Show the file'),
       h('button', { onclick: () => { done = null; render(); } }, 'Export again'),
       h('button', { onclick: () => { plan = null; done = null; go('pack'); } }, 'Start another pack')),
-    d.missing.length > 0 && h('section', { class: 'box' }, h('h2', {}, 'Add these yourself'), h('p', {}, 'Put them in the mods folder. The links are in SERVER_README.md.'), h('ul', {}, ...d.missing.map((m) => h('li', {}, m)))),
+    d.missing.length > 0 && h('section', { class: 'box' }, h('h2', {}, 'Add these yourself'), h('p', {}, 'Put them in the mods folder on the server. The links are in READ ME.md, next to the file.'), h('ul', {}, ...d.missing.map((m) => h('li', {}, m)))),
     d.warnings.length > 0 && h('section', { class: 'box' }, h('h2', {}, 'Worth checking'), h('ul', {}, ...d.warnings.map((w) => h('li', {}, w)))),
-    uploadGuide(d.java),
+    uploadGuide(),
     logView(),
   ];
 }
 
-const uploadGuide = (java?: number) => h('section', { class: 'guide' },
+const uploadGuide = () => h('section', { class: 'guide' },
   h('h2', {}, 'Put it on a server'),
   h('ol', {},
-    h('li', {}, 'Upload the zip to an empty server folder and unpack it there.'),
-    h('li', {}, 'On a hosting panel, pick a generic Java server', java ? ` with Java ${java}` : '', ' and set the jar file to ', h('code', {}, 'server.jar'), '.'),
-    h('li', {}, 'On your own computer, run ', h('code', {}, 'start.bat'), ' on Windows or ', h('code', {}, 'start.sh'), ' on Linux and macOS.'),
-    h('li', {}, 'Press start. The first start takes a few minutes.')));
+    h('li', {}, 'Put ', h('code', {}, 'server.jar'), ' in an empty server folder.'),
+    h('li', {}, 'Start it. On a hosting panel, press start. On your own computer, run ', h('code', {}, 'java -jar server.jar'), ' in that folder.'),
+    h('li', {}, 'Wait a few minutes the first time, while it downloads the mods, the loader and Minecraft.')));
 
 // ---------------------------------------------------------------- app settings
 

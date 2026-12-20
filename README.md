@@ -1,10 +1,11 @@
 # Pack Creator Studio
 
 Turn a Minecraft modpack into a server. Drop in a Modrinth `.mrpack` or a CurseForge `.zip` and you get
-one zip. Unpack it on an empty server, press start, and the server runs.
+one small `server.jar`. Put it on an empty server and press start. The server does the rest.
 
 - Leaves out mods that only work on a player's computer, and tells you why for each one
-- Puts Fabric, Quilt, Forge or NeoForge in the zip, already installed
+- The server downloads the mods and installs Fabric, Quilt, Forge or NeoForge by itself
+- Nothing to fill in about your server: no memory, Java version or start command
 - Works with Minecraft 1.7.10 and newer, including versions that came out after the app did
 - Runs on Windows, Linux and macOS, with a command line version for servers and scripts
 
@@ -61,16 +62,25 @@ you open it, macOS blocks it. Go to **System Settings > Privacy & Security** and
 
 1. **Pack.** Drop in the modpack. The Minecraft version and loader fill themselves in.
 2. **Mods.** Look over what is kept and left out. Tick or untick anything you disagree with.
-3. **Settings.** Set the memory, player limit and so on, or leave the defaults.
-4. **Export.** Accept the [Minecraft EULA](https://aka.ms/MinecraftEULA) if you agree to it, then make the zip. It goes to your Downloads folder.
+3. **Settings.** Choose where files are saved and which kinds of mods are left out, or leave the defaults.
+4. **Export.** Accept the [Minecraft EULA](https://aka.ms/MinecraftEULA) if you agree to it, then make the file. It goes in its own folder in Downloads.
 
-To run the server on a hosting panel such as Pterodactyl or Pelican, pick a generic Java server, upload and
-unpack the zip, and set the jar file to `server.jar`. On your own computer, run `start.bat` or `start.sh`.
-The zip has a `SERVER_README.md` with the right Java version and a list of everything that was left out.
+Then put `server.jar` in an empty server folder and start it. On a hosting panel such as Pterodactyl or
+Pelican, pick a generic Java server, upload the file and press start. On your own computer, install
+[Java](https://adoptium.net) and run this in the folder:
 
-A zip with the loader already installed contains Mojang's server files. Use it for your own server, and do
-not share it publicly. To make one you can share, set **Install the loader** to **When the server first
-starts**.
+```sh
+java -jar server.jar
+```
+
+The first start takes a few minutes. The server downloads the mods, the loader and Minecraft, and checks each
+mod against its checksum. If the pack needs another version of Java, it gets its own copy. Later starts skip all that.
+
+When the start command does not set the memory, the server picks an amount that suits the machine. To choose
+it yourself, use `java -Xmx6G -jar server.jar`.
+
+To update a pack, replace `server.jar` with one made from the new version. Old mods are swapped for the new
+ones. Worlds, changed configs and mods you added stay.
 
 ## CurseForge packs
 
@@ -80,7 +90,7 @@ CurseForge packs only list numbers for their mods, so downloading them needs an 
 2. Open **API keys** and copy your key.
 3. Paste it into **App settings > CurseForge API key**.
 
-The key stays on your computer. It is never put in a server zip.
+The key stays on your computer. It is never put in the exported file.
 
 Without a key, the app looks for the same mods on Modrinth and asks you to confirm each match. Some authors
 only allow downloads from the CurseForge website. The app links to those mods so you can download them and
@@ -91,7 +101,7 @@ drop them in.
 `packstudio` is a single file that needs nothing installed. Download it from the releases page, then:
 
 ```sh
-packstudio convert pack.mrpack -o server.zip --accept-eula --allow-java-download
+packstudio convert pack.mrpack -o server.jar --accept-eula
 packstudio preview pack.mrpack          # see which mods would be kept
 packstudio versions 1.21.1              # newest loader versions for a Minecraft version
 packstudio convert --help               # every setting has a flag

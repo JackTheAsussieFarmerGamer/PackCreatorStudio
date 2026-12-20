@@ -56,12 +56,12 @@ impl World {
         world
     }
 
-    fn fabric_first_boot() -> Self {
-        let world = World::new(&[("install_mode", json!("first_boot"))]);
+    fn with_fabric() -> Self {
+        let world = World::new(&[]);
         let save = |url: &str, text: &str| world.ctx.http.save_list(url, text).unwrap();
         save("https://meta.fabricmc.net/v2/versions/loader/1.21.1", r#"[{"loader":{"version":"0.16.9"}}]"#);
         save("https://maven.fabricmc.net/net/fabricmc/fabric-installer/maven-metadata.xml", "<version>1.0.1</version>");
-        world.cache("https://meta.fabricmc.net/v2/versions/loader/1.21.1/0.16.9/1.0.1/server/jar", b"fabric");
+        save("https://maven.fabricmc.net/net/fabricmc/fabric-installer/1.0.1/fabric-installer-1.0.1.jar.sha1", &"a".repeat(40));
         world
     }
 
@@ -84,7 +84,7 @@ impl World {
 
     fn export(&self, plan: &Plan) -> BTreeMap<String, String> {
         let options = export::Options { accept_eula: true, ..Default::default() };
-        contents(&export::run(&self.ctx, plan, &options).unwrap().zip)
+        contents(&export::run(&self.ctx, plan, &options).unwrap().file)
     }
 }
 
@@ -95,7 +95,7 @@ fn contents(path: &Path) -> BTreeMap<String, String> {
             let mut file = zip.by_index(i).unwrap();
             let mut bytes = vec![];
             file.read_to_end(&mut bytes).unwrap();
-            (file.name().unwrap().to_string(), String::from_utf8_lossy(&bytes).into_owned())
+            (file.name().unwrap().trim_start_matches("files/").to_string(), String::from_utf8_lossy(&bytes).into_owned())
         })
         .collect()
 }
@@ -119,8 +119,8 @@ fn decision<'a>(plan: &'a Plan, path: &str) -> (Decision, &'a str) {
 }
 
 #[test]
-fn mrpack_becomes_a_server_zip() {
-    let world = World::fabric_first_boot();
+fn mrpack_becomes_one_server_jar() {
+    let world = World::with_fabric();
     let lithium = "https://cdn.modrinth.com/data/a/versions/b/lithium.jar";
     world.cache(lithium, &fabric("lithium", "1.0", json!({})));
     let pack = mrpack(
@@ -150,19 +150,24 @@ fn mrpack_becomes_a_server_zip() {
     assert_eq!(decision(&plan, "mods/zoom.jar"), (Decision::Remove, "The pack says servers do not need it"));
 
     let files = world.export(&plan);
-    assert!(world.dir.path().join("out/Test-Pack-2.1-server.zip").is_file());
-    assert_eq!(files["server.jar"], "fabric");
+    assert!(world.dir.path().join("out/Test-Pack-2.1-server/server.jar").is_file());
+    assert!(files.contains_key("packstudio/Starter.class") && files["META-INF/MANIFEST.MF"].contains("packstudio.Starter"));
     assert_eq!(files["config/a.toml"], "server");
     assert_eq!(files["config/b.toml"], "pack");
-    assert!(files.contains_key("mods/lithium.jar") && !files.contains_key("mods/zoom.jar"));
+    // The server downloads this one, so only its address and checksum are in the file.
+    assert!(!files.contains_key("mods/lithium.jar") && !files["setup.txt"].contains("zoom"));
+    assert!(files["setup.txt"].lines().any(|l| l.starts_with("mod\tmods/lithium.jar\tsha512:") && l.ends_with(lithium)));
+    let installer = "https://maven.fabricmc.net/net/fabricmc/fabric-installer/1.0.1/fabric-installer-1.0.1.jar";
+    let install = format!("install\tFabric 0.16.9 for Minecraft 1.21.1\t21\t{installer}\tsha1:{}\tserver\t-mcversion\t1.21.1\t-loader\t0.16.9", "a".repeat(40));
+    assert!(files["setup.txt"].contains(&install), "{}", files["setup.txt"]);
+    assert_eq!(files["fabric-server-launcher.properties"], "serverJar=loader/server.jar\n");
     assert!(!files.keys().any(|f| f.contains("options.txt") || f.contains("resourcepacks") || f.contains("modrinth.index")));
     assert!(files["eula.txt"].ends_with("eula=true\n"));
     assert!(files["server.properties"].contains("motd=From the pack\nview-distance=12\n"));
-    assert!(files["server.properties"].contains("max-players=20"));
-    assert!(files["start.sh"].contains("MEMORY=4096") && files["start.bat"].contains("\r\n"));
-    let readme = &files["SERVER_README.md"];
-    for text in ["1.21.1", "Fabric 0.16.9", "Java 21", "zoom.jar: The pack says", "`server.jar`"] {
-        assert!(readme.contains(text), "{text} is missing from\n{readme}");
+    assert!(files["server.properties"].contains("allow-flight=true"));
+    let notes = fs::read_to_string(world.dir.path().join("out/Test-Pack-2.1-server/READ ME.md")).unwrap();
+    for text in ["1.21.1", "Fabric 0.16.9", "Java: 21", "zoom.jar: The pack says", "`server.jar`"] {
+        assert!(notes.contains(text), "{text} is missing from\n{notes}");
     }
 }
 
@@ -171,15 +176,15 @@ fn the_eula_is_never_accepted_by_itself() {
     let world = World::new(&[]);
     let plan = world.plan(&world.file("p.mrpack", &mrpack(vec![("overrides/config/a", b"1".to_vec())], json!({ "dependencies": { "minecraft": "1.21.1" } }))));
     let done = export::run(&world.ctx, &plan, &export::Options::default()).unwrap();
-    assert!(contents(&done.zip)["eula.txt"].ends_with("eula=false\n"));
+    assert!(contents(&done.file)["eula.txt"].ends_with("eula=false\n"));
     assert!(done.warnings[0].contains("EULA"));
 }
 
 #[test]
-fn an_existing_zip_is_only_replaced_when_allowed() {
+fn an_existing_file_is_only_replaced_when_allowed() {
     let world = World::new(&[]);
     let plan = world.plan(&world.file("p.mrpack", &mrpack(vec![], json!({ "dependencies": { "minecraft": "1.21.1" } }))));
-    let old = world.file("out/Test-Pack-2.1-server.zip", b"old");
+    let old = world.file("out/Test-Pack-2.1-server/server.jar", b"old");
     let error = export::run(&world.ctx, &plan, &export::Options::default()).unwrap_err();
     assert!(error.to_string().contains("already exists"));
     assert_eq!(fs::read(&old).unwrap(), b"old");
@@ -193,7 +198,7 @@ fn an_existing_zip_is_only_replaced_when_allowed() {
     assert_eq!(fs::read_dir(old.parent().unwrap()).unwrap().count(), 1);
 
     export::run(&world.ctx, &plan, &replace).unwrap();
-    assert!(contents(&old).contains_key("server.jar"));
+    assert!(contents(&old).contains_key("setup.txt"));
 }
 
 #[test]
@@ -263,7 +268,7 @@ fn client_only_mods_are_found_with_a_reason() {
 
 #[test]
 fn the_user_has_the_final_say() {
-    let world = World::fabric_first_boot();
+    let world = World::with_fabric();
     let pack = mrpack(
         vec![
             ("overrides/mods/a.jar", fabric("a", "1", json!({ "environment": "client" }))),
@@ -280,7 +285,7 @@ fn the_user_has_the_final_say() {
 
 #[test]
 fn duplicates_go_and_missing_requirements_are_reported() {
-    let world = World::fabric_first_boot();
+    let world = World::with_fabric();
     let pack = mrpack(
         vec![
             ("overrides/mods/thing-1.9.jar", fabric("thing", "1.9", json!({}))),
@@ -292,7 +297,8 @@ fn duplicates_go_and_missing_requirements_are_reported() {
     let plan = world.plan(&world.file("p.mrpack", &pack));
     let files = world.export(&plan);
     assert!(files.contains_key("mods/thing-1.10.jar") && !files.contains_key("mods/thing-1.9.jar"));
-    assert!(files["SERVER_README.md"].contains("needy may not start: it asks for lost_lib,"), "{}", files["SERVER_README.md"]);
+    let notes = fs::read_to_string(world.dir.path().join("out/Test-Pack-2.1-server/READ ME.md")).unwrap();
+    assert!(notes.contains("needy may not start: it asks for lost_lib,"), "{notes}");
 }
 
 #[test]
@@ -320,15 +326,13 @@ fn curseforge_without_a_key_says_what_is_needed() {
 }
 
 #[test]
-fn pack_text_cannot_reach_the_scripts() {
+fn pack_text_cannot_add_steps() {
     let world = World::new(&[]);
-    let name = "Nice\nrm -rf ~\r\ndel * & calc.exe";
+    let name = "Nice\nrun\tjar\tevil.jar\r\ninstall\tx";
     let plan = world.plan(&world.file("p.mrpack", &mrpack(vec![], json!({ "name": name, "dependencies": { "minecraft": "1.21.1" } }))));
-    let files = world.export(&plan);
-    for script in ["start.sh", "start.bat"] {
-        assert!(files[script].lines().all(|l| !l.starts_with("rm ") && !l.starts_with("del ")), "{}", files[script]);
-    }
-    assert!(!files["start.bat"].contains('&'));
+    let setup = &world.export(&plan)["setup.txt"];
+    assert_eq!(setup.lines().next(), Some("name\tNice run jar evil.jar install x"));
+    assert_eq!(setup.lines().filter(|l| l.starts_with("run\t") || l.starts_with("install\t")).count(), 2);
 }
 
 #[test]

@@ -2633,12 +2633,10 @@ name = "packstudio-core"
 version = "3.0.0"
 dependencies = [
  "anyhow",
- "flate2",
  "serde",
  "serde_json",
  "sha1",
  "sha2 0.10.9",
- "tar",
  "tempfile",
  "toml",
  "ureq",

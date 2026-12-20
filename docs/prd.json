@@ -1,7 +1,7 @@
 {
   "project": "Pack Creator Studio",
   "branchName": "rewrite",
-  "description": "Full rewrite: a Rust core with a desktop app and a CLI",
+  "description": "Full rewrite: a Rust core with a desktop app and a CLI. Exports one server.jar that sets up the server by itself",
   "userStories": [
     {
       "id": "US-001",

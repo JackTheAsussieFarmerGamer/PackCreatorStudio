@@ -15,22 +15,23 @@ file name. Only add mods that do nothing on a server or stop it from starting. S
 you know. Apps download the new list within a day of it reaching `main`.
 
 The same file lists client-only folders and files. [data/server-properties.json](data/server-properties.json)
-holds the `server.properties` presets and updates the same way.
+holds the starting values for `server.properties` and updates the same way.
 
 ## Where things are
 
 | Folder | What it holds |
 | --- | --- |
 | `data` | Everything that can be changed without programming |
-| `crates/core` | Reading packs, sorting mods, installing loaders, writing the zip |
+| `crates/core` | Reading packs, sorting mods, writing `server.jar` |
 | `crates/cli` | The `packstudio` command |
+| `starter` | The Java program inside every `server.jar`, which sets up the server |
 | `app/src-tauri` | The desktop window, which passes work to `crates/core` |
 | `app/ui` | The interface, in plain TypeScript |
 | `scripts` | The server check and release helpers |
 | `packaging` | The build container and the Flatpak |
 
 A conversion goes through `pack::open` (what is in the pack), `plan::make` (which mods to keep) and
-`export::run` (download, install, zip). The app and the CLI both call these three.
+`export::run` (write the file). The app and the CLI both call these three.
 
 Settings live in `data/settings.json`. Add one there and it shows up in the app and as a CLI flag. Then read
 it in the core with `ctx.settings`.
@@ -95,16 +96,26 @@ cargo clippy --workspace --all-targets -- -D warnings
 cd app && npm run build
 ```
 
-The tests above work offline. To prove that exported zips start, this makes a zip for every loader on six
-Minecraft versions and runs each server:
+The tests above work offline. To prove that exported files start, this makes one for every loader on six
+Minecraft versions and runs each server twice. It needs Java and Linux:
 
 ```sh
 cargo build --release -p packstudio
-node scripts/check-servers.mjs                        # everything; needs Linux and several GB of downloads
+node scripts/check-servers.mjs                        # everything; several GB of downloads
 node scripts/check-servers.mjs --only fabric:1.21.1   # only one
+node scripts/check-servers.mjs --pack my.mrpack       # a real pack
 ```
 
 It accepts the [Minecraft EULA](https://aka.ms/MinecraftEULA) for the test servers, so read that first.
+
+## Change what the server does
+
+An exported `server.jar` is `starter/starter.jar` with two things added: `setup.txt`, which lists the mods and
+the loader to install, and `files/`, which holds the pack's own files. `crates/core/src/export.rs` writes them
+and `starter/packstudio/Starter.java` reads them, so change both together.
+
+After editing `Starter.java`, run `starter/build.sh` and commit the new `starter.jar`. You need a JDK, version 9
+to 21. The starter has to run on Java 8, because servers for old Minecraft versions do.
 
 ## How versions stay current
 
@@ -116,9 +127,9 @@ day. With no internet it uses the last one it saved.
 | Minecraft versions, server jar and Java version | Mojang's version manifest |
 | Fabric and Quilt | Their meta APIs |
 | Forge and NeoForge | Their Maven repositories |
-| Java | Adoptium |
+| Java, when a server has the wrong one | Adoptium |
 
-A GitHub job exports and starts a server on the newest versions every day. If one fails, it opens an issue,
+A GitHub job exports a file for the newest versions and starts it every day. If one fails, it opens an issue,
 or comments on the one already open.
 
 ## Add a loader
@@ -127,7 +138,7 @@ or comments on the one already open.
    If its versions come from a Fabric-style meta API or a Maven repository like Forge's, copy the closest
    entry.
 2. If it lists versions some other way, add a case in `crates/core/src/versions.rs`.
-3. If it installs some other way, change `crates/core/src/loaders.rs`.
+3. If it installs or starts some other way, change `crates/core/src/loaders.rs` and `Starter.java`.
 4. Add the hosts it downloads from to [data/hosts.json](data/hosts.json).
 5. If its mods have their own metadata file, read it in `crates/core/src/jar.rs`.
 6. Run `node scripts/check-servers.mjs --only yourloader:1.21.1`.

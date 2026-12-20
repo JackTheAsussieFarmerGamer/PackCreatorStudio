@@ -41,6 +41,9 @@ jobs:
         working-directory: app
       - run: npm run build
         working-directory: app
+      - name: Build the starter from its source
+        shell: bash
+        run: starter/build.sh
       - run: cargo test --workspace
       - run: cargo clippy --workspace --all-targets -- -D warnings
         if: runner.os == 'Linux'

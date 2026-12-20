@@ -1,5 +1,11 @@
 # PRD: Pack Creator Studio rewrite
 
+> **Changed on 20 December 2026, after the first build.** Jack asked for one file instead of a whole server,
+> and no questions about the server's specs. The export is now a small `server.jar`. On its first start it
+> downloads the mods, installs the loader and gets the right Java. This replaces everything below about
+> zips, installing loaders at export, start scripts, memory, Java on the user's computer, player limits and
+> `server.properties` presets.
+
 Status: **approved on 20 December 2026**. Background is in [AUDIT.md](AUDIT.md).
 
 ## Introduction

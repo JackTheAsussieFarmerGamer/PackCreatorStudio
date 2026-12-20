@@ -26,8 +26,8 @@ export function field(start: Start, d: Definition, change: (value: Value) => Pro
   }
 
   let control: Child;
-  if (d.type === 'choice' || d.type === 'preset') {
-    const options = d.type === 'preset' ? Object.entries(start.presets).map(([key, p]) => [key, p.name]) : Object.entries(d.options);
+  if (d.type === 'choice') {
+    const options = Object.entries(d.options);
     control = h('select', { ...common, onchange: (e: Event) => save((e.target as HTMLSelectElement).value) },
       ...options.map(([key, name]) => h('option', { value: key, selected: key === value }, name)));
   } else if (d.type === 'number') {

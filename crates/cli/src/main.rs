@@ -2,9 +2,9 @@
 
 use anyhow::{bail, Context, Result};
 use clap::{value_parser, Arg, ArgAction, ArgMatches, Command};
-use packstudio_core::{data::Data, export, java, loaders, pack, plan, settings, update, versions, Ctx, Event, Level};
+use packstudio_core::{data::Data, export, loaders, pack, plan, settings, update, versions, Ctx, Event, Level};
 use serde_json::json;
-use std::io::{stderr, stdin, stdout, IsTerminal, Write};
+use std::io::{stderr, stdout, IsTerminal, Write};
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 
@@ -13,17 +13,16 @@ fn command() -> Command {
     let pack = || Arg::new("pack").required(true).value_parser(value_parser!(PathBuf)).help("A .mrpack, a CurseForge .zip, or a pack folder");
     Command::new("packstudio")
         .version(packstudio_core::APP_VERSION)
-        .about("Turn a Minecraft modpack into a server pack")
+        .about("Turn a Minecraft modpack into a server")
         .subcommand_required(true)
         .arg_required_else_help(true)
         .subcommand(with_settings(
             Command::new("convert")
-                .about("Make a server zip from a modpack")
+                .about("Make a server.jar from a modpack. The server does the rest when it starts")
                 .arg(pack())
-                .arg(Arg::new("output").short('o').long("output").value_parser(value_parser!(PathBuf)).help("Folder or .zip to save to [default: Downloads]"))
+                .arg(Arg::new("output").short('o').long("output").value_parser(value_parser!(PathBuf)).help("Folder or .jar to save to [default: Downloads]"))
                 .arg(flag("accept-eula", "You have read and accept https://aka.ms/MinecraftEULA"))
-                .arg(flag("allow-java-download", "Download a private copy of Java if it is needed"))
-                .arg(flag("force", "Replace the zip if it already exists"))
+                .arg(flag("force", "Replace server.jar if it already exists"))
                 .arg(Arg::new("keep").long("keep").action(ArgAction::Append).value_name("MOD").help("Keep a mod, by name or file name. Can be repeated"))
                 .arg(Arg::new("remove").long("remove").action(ArgAction::Append).value_name("MOD").help("Remove a mod, by name or file name. Can be repeated"))
                 .arg(Arg::new("add").long("add").action(ArgAction::Append).value_name("JAR").value_parser(value_parser!(PathBuf)).help("Add a mod you downloaded by hand. Can be repeated"))
@@ -179,40 +178,19 @@ fn convert(args: &ArgMatches) -> Result<()> {
     let options = export::Options {
         accept_eula: args.get_flag("accept-eula"),
         replace: args.get_flag("force"),
-        allow_java: args.get_flag("allow-java-download") || may_download_java(&ctx, &plan)?,
         output: args.get_one::<PathBuf>("output").cloned(),
     };
     let done = export::run(&ctx, &plan, &options)?;
     if as_json {
         println!("{}", json!({ "type": "done", "result": done }));
     } else {
-        println!("{}", done.zip.display());
+        println!("{}", done.file.display());
         eprintln!("{} mods included, {} left out. The server needs Java {}.", done.mods, done.removed, done.java);
         if !done.missing.is_empty() {
-            eprintln!("Add these yourself: {}. Links are in SERVER_README.md.", done.missing.join(", "));
+            eprintln!("Add these yourself: {}. The links are in READ ME.md, next to the file.", done.missing.join(", "));
         }
     }
     Ok(())
-}
-
-fn may_download_java(ctx: &Ctx, plan: &plan::Plan) -> Result<bool> {
-    match ctx.settings.text("java_download") {
-        "always" => return Ok(true),
-        "never" => return Ok(false),
-        _ if ctx.settings.text("install_mode") == "first_boot" || plan.loader.is_empty() || plan.minecraft.is_empty() => return Ok(false),
-        _ => {}
-    }
-    let need = java::need(ctx, loaders::get(&plan.loader)?.java(ctx, &plan.minecraft)?);
-    if need.found {
-        return Ok(false);
-    }
-    if !stdin().is_terminal() || !stderr().is_terminal() {
-        bail!("Installing the loader needs Java {}. Add --allow-java-download, or use --install-mode first_boot.", need.version);
-    }
-    eprint!("Installing the loader needs Java {}. Download a private copy ({} MB)? [y/N] ", need.version, need.size >> 20);
-    let mut answer = String::new();
-    stdin().read_line(&mut answer)?;
-    Ok(answer.trim().to_lowercase().starts_with('y'))
 }
 
 fn preview(args: &ArgMatches) -> Result<()> {

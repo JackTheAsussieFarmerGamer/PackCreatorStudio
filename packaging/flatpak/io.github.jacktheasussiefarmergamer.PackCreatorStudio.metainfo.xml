@@ -7,7 +7,7 @@
   <project_license>GPL-3.0-only</project_license>
   <developer id="io.github.jacktheasussiefarmergamer"><name>Jack The Aussie Farmer Gamer</name></developer>
   <description>
-    <p>Drop in a Modrinth or CurseForge modpack and get one zip that runs a server. Client-only mods are left out and the mod loader is already installed.</p>
+    <p>Drop in a Modrinth or CurseForge modpack and get one server.jar. Put it on an empty server and start it. It downloads the mods and installs the loader by itself.</p>
   </description>
   <launchable type="desktop-id">io.github.jacktheasussiefarmergamer.PackCreatorStudio.desktop</launchable>
   <url type="homepage">https://github.com/JackTheAsussieFarmerGamer/PackCreatorStudio</url>

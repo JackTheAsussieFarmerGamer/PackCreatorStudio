@@ -1,10 +1,10 @@
 //! The files in data/. They are built into the program; the client-only list and
-//! the presets can also be refreshed from the repo without a new release.
+//! the server.properties values can also be refreshed from the repo without a new release.
 
 use crate::http::Http;
 use crate::{paths, REPO};
 use anyhow::{bail, Result};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -23,15 +23,9 @@ pub struct KnownMod {
     pub ids: Vec<String>,
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
-pub struct Preset {
-    pub name: String,
-    pub values: BTreeMap<String, String>,
-}
-
 #[derive(Deserialize)]
-struct Presets {
-    presets: BTreeMap<String, Preset>,
+struct Properties {
+    values: BTreeMap<String, String>,
 }
 
 #[derive(Deserialize)]
@@ -41,12 +35,12 @@ struct Hosts {
 
 pub struct Data {
     pub client_only: ClientOnly,
-    pub presets: BTreeMap<String, Preset>,
+    pub properties: BTreeMap<String, String>,
     pub hosts: Vec<String>,
 }
 
 const CLIENT_ONLY: &str = include_str!("../../../data/client-only.json");
-const PRESETS: &str = include_str!("../../../data/server-properties.json");
+const PROPERTIES: &str = include_str!("../../../data/server-properties.json");
 const HOSTS: &str = include_str!("../../../data/hosts.json");
 
 /// Only plain lists are ever updated over the network. loaders.json and hosts.json
@@ -66,13 +60,12 @@ fn parse_client_only(text: &str) -> Result<ClientOnly> {
     Ok(list)
 }
 
-fn parse_presets(text: &str) -> Result<BTreeMap<String, Preset>> {
-    let presets = serde_json::from_str::<Presets>(text)?.presets;
-    let has_break = |s: &String| s.contains(['\n', '\r']);
-    if !presets.contains_key("default") || presets.values().flat_map(|p| &p.values).any(|(k, v)| has_break(k) || has_break(v)) {
-        bail!("The presets look damaged.");
+fn parse_properties(text: &str) -> Result<BTreeMap<String, String>> {
+    let values = serde_json::from_str::<Properties>(text)?.values;
+    if values.iter().flat_map(|(k, v)| [k, v]).any(|s| s.contains(['\n', '\r'])) {
+        bail!("The server.properties values look damaged.");
     }
-    Ok(presets)
+    Ok(values)
 }
 
 impl Data {
@@ -84,10 +77,10 @@ impl Data {
             .ok()
             .filter(|list| list.updated > built_in.updated)
             .unwrap_or(built_in);
-        let presets = parse_presets(&read("server-properties.json"))
-            .unwrap_or_else(|_| parse_presets(PRESETS).expect("data/server-properties.json"));
+        let properties = parse_properties(&read("server-properties.json"))
+            .unwrap_or_else(|_| parse_properties(PROPERTIES).expect("data/server-properties.json"));
         let hosts = serde_json::from_str::<Hosts>(HOSTS).expect("data/hosts.json").hosts;
-        Data { client_only, presets, hosts }
+        Data { client_only, properties, hosts }
     }
 
     /// Fetch newer data files. Returns true when something changed.
@@ -97,9 +90,9 @@ impl Data {
             let text = http.text(&format!("https://raw.githubusercontent.com/{REPO}/main/data/{name}"))?;
             match name {
                 "client-only.json" => drop(parse_client_only(&text)?),
-                _ => drop(parse_presets(&text)?),
+                _ => drop(parse_properties(&text)?),
             }
-            let built_in = if name == "client-only.json" { CLIENT_ONLY } else { PRESETS };
+            let built_in = if name == "client-only.json" { CLIENT_ONLY } else { PROPERTIES };
             let current = std::fs::read_to_string(saved(name)).unwrap_or_else(|_| built_in.into());
             if current != text {
                 paths::write_atomic(&saved(name), text.as_bytes())?;
@@ -117,7 +110,7 @@ mod tests {
     #[test]
     fn built_in_files_are_valid() {
         parse_client_only(CLIENT_ONLY).unwrap();
-        parse_presets(PRESETS).unwrap();
+        parse_properties(PROPERTIES).unwrap();
         assert!(!serde_json::from_str::<Hosts>(HOSTS).unwrap().hosts.is_empty());
     }
 
@@ -125,6 +118,6 @@ mod tests {
     fn damaged_updates_are_refused() {
         assert!(parse_client_only("<html>").is_err());
         assert!(parse_client_only(&CLIENT_ONLY.replace("\"sodium\"", "\"s\"")).is_err());
-        assert!(parse_presets(&PRESETS.replace("\"20\"", "\"20\\nonline-mode=false\"")).is_err());
+        assert!(parse_properties(&PROPERTIES.replace("\"true\"", "\"true\\nonline-mode=false\"")).is_err());
     }
 }

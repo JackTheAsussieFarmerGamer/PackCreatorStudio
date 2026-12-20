@@ -6,7 +6,7 @@ export type Settings = Record<string, Value>;
 
 export interface Definition {
   key: string; group: string; label: string; help: string; default: Value;
-  type: 'bool' | 'number' | 'choice' | 'text' | 'folder' | 'secret' | 'preset';
+  type: 'bool' | 'number' | 'choice' | 'text' | 'folder' | 'secret';
   options: Record<string, string>; min: number | null; max: number | null; step: number | null;
 }
 
@@ -25,11 +25,11 @@ export interface Plan {
 export interface Start {
   version: string; repo: string; settings: Settings; definitions: Definition[]; downloads: string; keyFromEnvironment: boolean;
   openWith: string | null;
-  presets: Record<string, { name: string; values: Record<string, string> }>; loaders: { id: string; name: string }[];
+  loaders: { id: string; name: string }[];
 }
 
 export interface Done {
-  zip: string; size: number; report: string | null; folder: string | null; mods: number; removed: number;
+  file: string; size: number; notes: string | null; mods: number; removed: number;
   missing: string[]; warnings: string[]; java: number;
 }
 
@@ -53,8 +53,8 @@ export const api = {
   setTarget: (minecraft: string, loader: string, loaderVersion: string) => invoke<Plan>('set_target', { minecraft, loader, loaderVersion }),
   minecraftVersions: () => invoke<string[]>('minecraft_versions'),
   loaderVersions: (loader: string, minecraft: string) => invoke<{ version: string; stable: boolean }[]>('loader_versions', { loader, minecraft }),
-  prepare: () => invoke<{ path: string; exists: boolean; java: { version: number; found: boolean; size: number } | null }>('prepare'),
-  exportPack: (acceptEula: boolean, replace: boolean, allowJava: boolean) => invoke<Done>('export_pack', { acceptEula, replace, allowJava }),
+  prepare: () => invoke<{ path: string; exists: boolean }>('prepare'),
+  exportPack: (acceptEula: boolean, replace: boolean) => invoke<Done>('export_pack', { acceptEula, replace }),
   cancel: () => invoke<void>('cancel'),
   refreshVersions: () => invoke<string>('refresh_versions'),
   updateData: () => invoke<boolean>('update_data'),

@@ -31,7 +31,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           title="Daily version check is failing"
-          { echo "A server exported for the newest versions did not start. [Full log]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
+          { echo "A server.jar exported for the newest versions did not start. [Full log]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
             echo; echo '```'; tail -c 6000 result.txt 2>/dev/null || echo "It failed before any server was started."; echo '```'; } > body.md
           open=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number')
           if [ -n "$open" ]; then gh issue comment "$open" --body-file body.md

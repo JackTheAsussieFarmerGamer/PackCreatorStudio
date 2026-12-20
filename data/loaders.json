@@ -1,5 +1,5 @@
 {
-  "about": "How each loader is found and installed. Adding a loader is explained in CONTRIBUTING.md. Placeholders: {mc} is the Minecraft version, {loader} the loader version, {full} the version as it appears in the maven, {url} the maven address. This file ships with the app and is never updated over the network, because it decides which programs get run.",
+  "about": "How each loader is found, and how the server installs it. Adding a loader is explained in CONTRIBUTING.md. Placeholders: {mc} is the Minecraft version, {loader} the loader version. 'starts' is the jar that runs the server afterwards; without it, the starter uses what Forge's installer leaves behind. This file ships with the app and is never updated over the network, because it decides which programs get run.",
   "loaders": [
     {
       "id": "fabric",
@@ -7,9 +7,9 @@
       "pack_keys": ["fabric-loader", "fabric"],
       "versions": { "type": "meta", "url": "https://meta.fabricmc.net/v2/versions/loader/{mc}" },
       "installer": { "maven": "https://maven.fabricmc.net/net/fabricmc/fabric-installer" },
-      "install_args": ["server", "-mcversion", "{mc}", "-loader", "{loader}", "-downloadMinecraft", "-dir", "."],
-      "launcher": { "jar": "fabric-server-launch.jar", "properties": "fabric-server-launcher.properties" },
-      "first_boot_jar": "https://meta.fabricmc.net/v2/versions/loader/{mc}/{loader}/{installer}/server/jar"
+      "install_args": ["server", "-mcversion", "{mc}", "-loader", "{loader}", "-downloadMinecraft", "-dir", "loader"],
+      "starts": "loader/fabric-server-launch.jar",
+      "properties": "fabric-server-launcher.properties"
     },
     {
       "id": "quilt",
@@ -17,9 +17,10 @@
       "pack_keys": ["quilt-loader", "quilt"],
       "versions": { "type": "meta", "url": "https://meta.quiltmc.org/v3/versions/loader/{mc}" },
       "installer": { "maven": "https://maven.quiltmc.org/repository/release/org/quiltmc/quilt-installer" },
-      "install_args": ["install", "server", "{mc}", "{loader}", "--download-server", "--install-dir=."],
+      "install_args": ["install", "server", "{mc}", "{loader}", "--download-server", "--install-dir=loader"],
       "installer_java": 17,
-      "launcher": { "jar": "quilt-server-launch.jar", "properties": "quilt-server-launcher.properties" }
+      "starts": "loader/quilt-server-launch.jar",
+      "properties": "quilt-server-launcher.properties"
     },
     {
       "id": "neoforge",
@@ -27,9 +28,7 @@
       "pack_keys": ["neoforge"],
       "versions": { "type": "neoforge", "url": "https://maven.neoforged.net/releases/net/neoforged/neoforge" },
       "legacy": { "mc": "1.20.1", "url": "https://maven.neoforged.net/releases/net/neoforged/forge" },
-      "install_args": ["--installServer"],
-      "starter_since": "1.17",
-      "starter_jar": "https://github.com/neoforged/ServerStarterJar/releases/latest/download/server.jar"
+      "install_args": ["--installServer"]
     },
     {
       "id": "forge",
@@ -37,9 +36,7 @@
       "pack_keys": ["forge"],
       "versions": { "type": "forge", "url": "https://maven.minecraftforge.net/net/minecraftforge/forge" },
       "promotions": "https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json",
-      "install_args": ["--installServer"],
-      "starter_since": "1.17",
-      "starter_jar": "https://github.com/neoforged/ServerStarterJar/releases/latest/download/server.jar"
+      "install_args": ["--installServer"]
     }
   ]
 }

@@ -3,14 +3,13 @@
 //! The steps, in order:
 //!   1. `pack::open`      read the pack and work out what it is
 //!   2. `plan::make`      find every mod and decide whether a server needs it
-//!   3. `export::run`     download, install the loader and write the zip
+//!   3. `export::run`     check the mods and write one server.jar, which sets up the rest on the server
 
 pub mod curseforge;
 pub mod data;
 pub mod export;
 pub mod http;
 pub mod jar;
-pub mod java;
 pub mod loaders;
 pub mod modrinth;
 pub mod pack;
