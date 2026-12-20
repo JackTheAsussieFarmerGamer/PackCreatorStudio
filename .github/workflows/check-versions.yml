@@ -1,0 +1,38 @@
+name: Check new versions
+
+# Once a day: export and start a server on the newest Minecraft version with every
+# loader that supports it. Opens an issue when one stops working.
+# GitHub only runs this from the main branch.
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release -p packstudio
+      - name: Start servers
+        run: |
+          set -o pipefail
+          node scripts/check-servers.mjs --latest --jobs 2 2>&1 | tee result.txt
+      - name: Open or update an issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="Daily version check is failing"
+          { echo "A server exported for the newest versions did not start. [Full log]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
+            echo; echo '```'; tail -c 6000 result.txt 2>/dev/null || echo "It failed before any server was started."; echo '```'; } > body.md
+          open=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number')
+          if [ -n "$open" ]; then gh issue comment "$open" --body-file body.md
+          else gh issue create --title "$title" --body-file body.md; fi

@@ -3,7 +3,7 @@
 // exports a small pack, unpacks it into an empty folder, runs the server the way a
 // hosting panel does, and waits for Minecraft to say "Done".
 //
-//   node scripts/check-servers.mjs [--cli path] [--jobs 2] [--only fabric:1.21.1,forge:1.7.10:first_boot]
+//   node scripts/check-servers.mjs [--cli path] [--jobs 2] [--latest] [--only fabric:1.21.1,forge:1.7.10:first_boot]
 //
 // Running this accepts the Minecraft EULA (https://aka.ms/MinecraftEULA) for the test servers.
 import { execFileSync, spawn } from 'node:child_process';
@@ -26,7 +26,8 @@ const about = (minecraft) =>
   JSON.parse(execFileSync(cli, ['versions', '--json', ...(minecraft ? [minecraft] : [])], { env, stdio: ['ignore', 'pipe', 'inherit'] }));
 
 const latest = about().minecraft;
-const wanted = option('only')?.split(',') ?? ['1.7.10', '1.12.2', '1.16.5', '1.20.1', '1.21.1', latest].flatMap((minecraft) =>
+const versions = process.argv.includes('--latest') ? [latest] : ['1.7.10', '1.12.2', '1.16.5', '1.20.1', '1.21.1', latest];
+const wanted = option('only')?.split(',') ?? versions.flatMap((minecraft) =>
   Object.entries(about(minecraft).loaders).filter(([, version]) => version).map(([loader]) => `${loader}:${minecraft}`));
 
 const findJava = (folder) => {
