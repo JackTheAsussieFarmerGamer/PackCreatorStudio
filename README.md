@@ -1,306 +1,119 @@
 # Pack Creator Studio
 
-Pack Creator Studio is a tool that takes Minecraft modpacks made for players and turns them into server-ready folders.
+Turn a Minecraft modpack into a server. Drop in a Modrinth `.mrpack` or a CurseForge `.zip` and you get
+one zip. Unpack it on an empty server, press start, and the server runs.
 
-It is designed to make preparing Minecraft servers easier by handling mod downloads, file filtering, configuration merging, and server pack creation.
+- Leaves out mods that only work on a player's computer, and tells you why for each one
+- Puts Fabric, Quilt, Forge or NeoForge in the zip, already installed
+- Works with Minecraft 1.7.10 and newer, including versions that came out after the app did
+- Runs on Windows, Linux and macOS, with a command line version for servers and scripts
 
----
+![The mod list, showing which mods are kept and why others are left out](docs/images/mods-dark.png)
 
-# About This Project
+<details>
+<summary>More screenshots</summary>
 
-Pack Creator Studio was created by **JackTheAussieFarmerGamer**.
+![The first step, where you drop in a pack](docs/images/pack-light.png)
+![The export step](docs/images/export-dark.png)
 
-AI tools were used during development as a programming assistant to help turn ideas into working code, fix problems, and speed up development.
+</details>
 
-However, the project itself was created and directed by a human. The ideas, features, design decisions, testing, improvements, and overall goals of the program were created and managed by **JackTheAussieFarmerGamer**.
+## Download
 
-AI was used as a tool to help build the project, not as the creator of the project.
+| System | Download |
+| --- | --- |
+| Windows 10 and 11 | [Installer](https://github.com/JackTheAsussieFarmerGamer/PackCreatorStudio/releases/latest/download/PackCreatorStudio-windows-setup.exe) |
+| Linux | [AppImage](https://github.com/JackTheAsussieFarmerGamer/PackCreatorStudio/releases/latest/download/PackCreatorStudio-linux.AppImage) |
+| Bazzite, Silverblue, Steam Deck | [Flatpak](https://github.com/JackTheAsussieFarmerGamer/PackCreatorStudio/releases/latest/download/PackCreatorStudio-linux.flatpak) |
+| macOS (Apple silicon) | [Disk image](https://github.com/JackTheAsussieFarmerGamer/PackCreatorStudio/releases/latest/download/PackCreatorStudio-macos.dmg) |
 
-The goal of Pack Creator Studio is to create a useful free tool for the Minecraft community and allow others to learn from, improve, and contribute to the project.
+The [releases page](https://github.com/JackTheAsussieFarmerGamer/PackCreatorStudio/releases) also has a
+portable Windows `.exe`, `.deb` and `.rpm` packages, and the command line version.
 
----
+### Windows
 
-# Download / Use
+Run the installer. The app is not signed with a paid certificate, so Windows may say it protected your PC.
+Choose **More info**, then **Run anyway**.
 
-You do **not** need Python installed. Get the file for your system from the
-[Releases page](https://github.com/JackTheAsussieFarmerGamer/PackCreatorStudio/releases):
+### Linux
 
-| System  | File                             | How to run it                                                                                       |
-| ------- | -------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Windows | `PackCreatorStudio-windows.exe`  | Double-click it. If SmartScreen appears, choose **More info**, then **Run anyway**.                   |
-| Linux   | `PackCreatorStudio-linux.tar.gz` | Extract it and run `./pack-creator-studio`, or run `./install.sh` to add it to your app menu.         |
-| macOS   | `PackCreatorStudio-macos.zip`    | Extract it and open the app. The first time, allow it in **System Settings > Privacy & Security**.    |
+For the AppImage, allow it to run and open it:
 
-The programs are not code-signed, which is why Windows and macOS ask first.
-
----
-
-# For Developers
-
-You need Python 3.10 or newer.
-
-```bash
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-python main.py
+```sh
+chmod +x PackCreatorStudio-linux.AppImage
+./PackCreatorStudio-linux.AppImage
 ```
 
-To build the standalone program for the system you are on:
+For the Flatpak, which adds the app to your menu:
 
-```bash
-pip install -r requirements-build.txt
-pyinstaller "Pack Creator Studio.spec"
+```sh
+flatpak install --user ./PackCreatorStudio-linux.flatpak
 ```
 
-The result is in `dist/`. PyInstaller cannot build for another system, so GitHub
-Actions builds all three (see `.github/workflows/build.yml`). To publish a release,
-update `APP_VERSION` in `packcreator/__init__.py`, then push a matching tag:
+The Flatpak does not update itself. The app tells you when there is a new version to download.
 
-```bash
-git tag v3.0.0
-git push origin v3.0.0
+### macOS
+
+Open the disk image and drag the app to Applications. The app is not notarised by Apple, so the first time
+you open it, macOS blocks it. Go to **System Settings > Privacy & Security** and choose **Open Anyway**.
+
+## Using it
+
+1. **Pack.** Drop in the modpack. The Minecraft version and loader fill themselves in.
+2. **Mods.** Look over what is kept and left out. Tick or untick anything you disagree with.
+3. **Settings.** Set the memory, player limit and so on, or leave the defaults.
+4. **Export.** Accept the [Minecraft EULA](https://aka.ms/MinecraftEULA) if you agree to it, then make the zip. It goes to your Downloads folder.
+
+To run the server on a hosting panel such as Pterodactyl or Pelican, pick a generic Java server, upload and
+unpack the zip, and set the jar file to `server.jar`. On your own computer, run `start.bat` or `start.sh`.
+The zip has a `SERVER_README.md` with the right Java version and a list of everything that was left out.
+
+A zip with the loader already installed contains Mojang's server files. Use it for your own server, and do
+not share it publicly. To make one you can share, set **Install the loader** to **When the server first
+starts**.
+
+## CurseForge packs
+
+CurseForge packs only list numbers for their mods, so downloading them needs an API key. Keys are free:
+
+1. Sign in at [console.curseforge.com](https://console.curseforge.com/) and create an organisation.
+2. Open **API keys** and copy your key.
+3. Paste it into **App settings > CurseForge key**.
+
+The key stays on your computer. It is never put in a server zip.
+
+Without a key, the app looks for the same mods on Modrinth and asks you to confirm each match. Some authors
+only allow downloads from the CurseForge website. The app links to those mods so you can download them and
+drop them in.
+
+## Command line
+
+`packstudio` is a single file that needs nothing installed. Download it from the releases page, then:
+
+```sh
+packstudio convert pack.mrpack -o server.zip --accept-eula --allow-java-download
+packstudio preview pack.mrpack          # see which mods would be kept
+packstudio versions 1.21.1              # newest loader versions for a Minecraft version
+packstudio convert --help               # every setting has a flag
 ```
 
----
+`--accept-eula` means you have read and accept the Minecraft EULA. Leave it out and the server waits until
+you edit `eula.txt`. Add `--json` for output a script can read. The command returns an error code when it
+fails. For CurseForge packs, put your key in the `CURSEFORGE_API_KEY` environment variable.
 
-# What it accepts
+## If the server does not start
 
-| Source                     | What happens                                                                                               |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `.mrpack` (Modrinth)       | Reads `modrinth.index.json`, downloads every mod it lists, and merges `overrides/` and `server-overrides/` |
-| `.zip` (CurseForge export) | Reads `manifest.json`, copies `overrides/`, and lists mods it cannot fetch in a missing-mods file            |
-| `.zip` / `.mcpack`         | Copies server-relevant contents and unwraps single top-level folders when needed                           |
-| A folder                   | Builds directly from the selected folder                                                                   |
+Read the last lines of its log. Usually a client-only mod was kept: untick it in the Mods step and export
+again. If the log says a mod needs one that was left out, tick that one. Then please
+[open an issue](https://github.com/JackTheAsussieFarmerGamer/PackCreatorStudio/issues) so the mod list can
+be fixed for everyone.
 
----
+## Contributing
 
-# Version and Loader Lock
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to build the app, add a client-only mod, or add a loader.
 
-When an imported pack contains Minecraft version and loader information, those values are automatically filled in and locked.
+## Licence
 
-This prevents accidentally creating a mismatched server build, such as changing a NeoForge 1.21.1 pack into a Forge 1.20.2 build.
+[GPL-3.0](LICENSE). Made by [Jack The Aussie Farmer Gamer](https://github.com/JackTheAsussieFarmerGamer).
 
-Packs without metadata leave these options editable.
-
-The **Change anyway** option allows unlocking them with confirmation.
-
-Loading another pack automatically updates and locks the values again.
-
----
-
-# Why Downloading Matters
-
-A `.mrpack` file does **not** contain the actual mods.
-
-It contains:
-
-* A mod list
-* Download URLs
-* File hashes
-* Configuration files
-
-Simply extracting an `.mrpack` creates a pack with an empty `mods/` folder.
-
-Pack Creator Studio:
-
-* Downloads required mods
-* Checks files using SHA-512 hashes
-* Caches downloaded files
-* Reuses cached files for faster builds
-
----
-
-# What Gets Removed From Server Builds
-
-The program removes files that are normally not required on dedicated servers.
-
-Examples:
-
-* Client-only mods
-* Resource packs
-* Shader packs
-* Saves
-* Screenshots
-* Client settings
-* Logs
-* Crash reports
-* Editor files
-
-Client-only mods are detected using mod metadata instead of filename guessing.
-
-Files that are not blocked are kept, including:
-
-* `kubejs/`
-* `scripts/`
-* `world/`
-* `libraries/`
-* Other pack-specific files
-
----
-
-# Output Folder
-
-The generated folder contains server-ready content.
-
-Example:
-
-```
-your-pack-server/
-
-  mods/
-  config/
-  kubejs/
-  scripts/
-  libraries/
-```
-
-The output contains only pack content.
-
-The program does not automatically create:
-
-* Server launchers
-* EULA files
-* Reports
-* Extra server configuration
-
-This keeps it compatible with different Minecraft hosting providers.
-
----
-
-# Build Reports
-
-After creating a server pack, reports are created next to the output folder.
-
-Example:
-
-```
-your-pack-server-build-report.md
-```
-
-Contains:
-
-* Downloaded files
-* Skipped files
-* Failed downloads
-* Build information
-
-For CurseForge packs:
-
-```
-your-pack-server-missing-mods.md
-```
-
-Contains mods that could not be automatically downloaded.
-
----
-
-# Self Hosting Extras
-
-If enabled:
-
-```
-Add self-hosting extras
-```
-
-The program can create:
-
-```
-eula.txt
-server.properties
-start.bat
-start.sh
-INSTALL.md
-```
-
-The Minecraft loader itself is never installed automatically.
-
----
-
-# Project Layout
-
-```
-main.py                  Program entry point
-
-packcreator/
-
-  models.py              Shared data classes
-  parsers.py             Modpack detection and reading
-  modmeta.py             Reads mod metadata
-  downloader.py          Downloads and verifies mods
-  builder.py             Server pack build system
-  settings.py            Settings handling
-  paths.py               Windows, Linux and macOS differences
-  theme.py               UI styling
-  widgets.py             Reusable UI components
-  ui.py                  Main application window
-```
-
-The build system and interface are separated to make the project easier to maintain.
-
----
-
-# Testing
-
-Run:
-
-```bash
-python -m unittest test_export_workflow test_ui_smoke
-```
-
-Tests cover:
-
-* Modpack importing
-* File filtering
-* Override merging
-* Download handling
-* Safety checks
-* UI loading
-
----
-
-# Notes and Limitations
-
-* CurseForge downloads require their API system, so unavailable mods are listed in the missing mods file.
-* Downloads are limited to approved HTTPS sources.
-* Mods without side information are kept.
-* The program refuses to build into system folders, your home folder, or a folder that contains the source pack.
-* Existing non-empty folders will not be replaced without confirmation, unless the program built them and you turned the question off.
-* The old output is only replaced once a build has finished, so a cancelled or failed build leaves it alone.
-
-Settings are stored per user:
-
-| System  | Location                                              |
-| ------- | ----------------------------------------------------- |
-| Windows | `%APPDATA%\PackCreatorStudio`                         |
-| Linux   | `~/.config/PackCreatorStudio`                         |
-| macOS   | `~/Library/Application Support/PackCreatorStudio`     |
-
----
-
-# License and Usage
-
-This project is open source.
-
-You are allowed to:
-
-* Use it
-* Edit it
-* Improve it
-* Share it
-
-This project is provided free for the community.
-
-It is not intended to be sold or redistributed as a paid product.
-
----
-
-# Credits
-
-Created by **JackTheAussieFarmerGamer**.
-
-AI tools were used as a programming assistant during development, helping turn ideas into working code.
-
-The ideas, design, features, testing, improvements, and direction of the project were created and managed by a human.
-
-Thank you to everyone who uses, tests, improves, or contributes to Pack Creator Studio.
+Not affiliated with Mojang, Microsoft, Modrinth or CurseForge.
