@@ -60,6 +60,8 @@ pub struct Entry {
     ids: Vec<String>,
     #[serde(skip)]
     optional: bool,
+    #[serde(skip)]
+    accepted: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -88,7 +90,7 @@ impl Entry {
         Entry {
             id, title: file, path, decision: Decision::Keep, reason: String::new(), client_only: false, by_user: false,
             page: String::new(), size: 0, suggestion: None, urls: vec![], hashes: Hashes::default(), member: None,
-            local: None, ids: vec![], optional: false,
+            local: None, ids: vec![], optional: false, accepted: false,
         }
     }
 
@@ -450,6 +452,25 @@ impl Plan {
         Ok(())
     }
 
+    /// Carry the user's choices over from an older plan, after a setting changed.
+    pub fn keep_choices(&mut self, old: &Plan) {
+        for entry in old.entries.iter().filter(|e| e.by_user) {
+            let _ = match &entry.local {
+                Some(file) => self.add_file(file).map(drop),
+                None if entry.accepted => self.accept(&entry.id),
+                None => Ok(()),
+            };
+            let _ = self.choose(&entry.id, entry.decision != Decision::Remove);
+        }
+        if !old.stated_minecraft {
+            self.minecraft = old.minecraft.clone();
+        }
+        if old.loader != self.loader || !old.stated_loader {
+            self.loader = old.loader.clone();
+            self.loader_version = old.loader_version.clone();
+        }
+    }
+
     /// Use the Modrinth match that was offered.
     pub fn accept(&mut self, id: &str) -> Result<()> {
         let entry = self.entry(id)?;
@@ -460,7 +481,9 @@ impl Plan {
         entry.hashes = suggestion.found.hashes;
         entry.size = suggestion.found.size;
         self.choose(id, true)?;
-        self.entry(id)?.reason = "You confirmed the Modrinth match".into();
+        let entry = self.entry(id)?;
+        entry.reason = "You confirmed the Modrinth match".into();
+        entry.accepted = true;
         Ok(())
     }
 
