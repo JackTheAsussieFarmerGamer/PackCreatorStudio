@@ -140,7 +140,7 @@ function progressView(): HTMLElement {
     h('p', { class: 'muted number' }, progress.total ? `${progress.text} ${progress.done} of ${progress.total}` : 'Working…'));
 }
 
-const logView = () => log.length > 0 && h('details', { class: 'log', open: page === 'export' && !done }, h('summary', {}, 'Log'),
+const logView = () => (log.length > 0 || busy !== '') && h('details', { class: 'log', open: page === 'export' && !done }, h('summary', {}, 'Log'),
   h('ol', { id: 'log' }, ...log.map(logLine)));
 const logLine = (line: { level: string; text: string }) => h('li', { class: line.level }, line.text);
 
@@ -331,7 +331,11 @@ async function runExport(replace = false) {
   const java = ready.java && !ready.java.found && !allowJava;
   if (java && start.settings.java_download === 'ask') ask = 'java';
   else if (ready.exists && !replace) ask = 'replace';
-  if (ask) return render();
+  if (ask) {
+    render();
+    main.querySelector<HTMLElement>('.ask button')?.focus();
+    return;
+  }
   const result = await work('Starting', () => api.exportPack(eula, replace || !ready!.exists, allowJava));
   if (result) done = result;
   render();
@@ -438,7 +442,7 @@ function settingsView(): Child[] {
         }),
         button('Reset to defaults', async () => { start.settings = await api.resetSettings(); modsChanged = true; applyTheme(); render(); tell('Settings are back to their defaults. Your CurseForge key was kept.'); }, 'Click again to reset')),
       h('label', { class: 'check' }, withKey, h('span', {}, 'Include my CurseForge key when saving to a file'))),
-    h('section', { class: 'group' }, h('h2', {}, 'Welcome'), h('button', { onclick: () => welcome() }, 'Replay intro and walkthrough')),
+    h('section', { class: 'group' }, h('h2', {}, 'Welcome'), h('div', { class: 'row' }, h('button', { onclick: () => welcome() }, 'Replay intro and walkthrough'))),
     result,
   ];
 }
@@ -518,6 +522,7 @@ async function run() {
   await listen('tauri://drag-leave', () => document.body.classList.remove('dropping'));
 
   if (!start.settings.seen_intro) await welcome();
+  if (start.openWith) void load(start.openWith);
   void backgroundChecks();
   setInterval(backgroundChecks, 24 * 60 * 60 * 1000);
 }

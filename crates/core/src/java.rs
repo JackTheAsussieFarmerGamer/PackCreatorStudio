@@ -109,7 +109,15 @@ pub fn get(ctx: &Ctx, version: u64, allowed: bool) -> Result<PathBuf> {
     if hashes.sha256.is_empty() {
         bail!("The Java download has no checksum, so it was not used.");
     }
-    let archive = ctx.http.download(std::slice::from_ref(&link), &hashes, &ctx.cancel).context("Could not download Java")?;
+    let megabytes = package["size"].as_u64().unwrap_or(0).div_ceil(1_000_000) as usize;
+    let last = std::cell::Cell::new(0);
+    let progress = |bytes: usize| {
+        let now = bytes / 1_000_000;
+        if now > last.replace(now) {
+            ctx.progress(now, megabytes.max(now), "Megabytes:");
+        }
+    };
+    let archive = ctx.http.download_with(std::slice::from_ref(&link), &hashes, &ctx.cancel, &progress).context("Could not download Java")?;
 
     let target = private(ctx, actual);
     let parent = target.parent().unwrap();

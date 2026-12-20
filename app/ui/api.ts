@@ -24,6 +24,7 @@ export interface Plan {
 
 export interface Start {
   version: string; repo: string; settings: Settings; definitions: Definition[]; downloads: string; keyFromEnvironment: boolean;
+  openWith: string | null;
   presets: Record<string, { name: string; values: Record<string, string> }>; loaders: { id: string; name: string }[];
 }
 

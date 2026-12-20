@@ -80,6 +80,8 @@ fn start(state: State<App>) -> Value {
         "presets": Data::load().presets,
         "loaders": loaders::all().iter().map(|l| json!({ "id": l.id, "name": l.name })).collect::<Vec<_>>(),
         "downloads": packstudio_core::paths::downloads_dir(),
+        // "Open with" hands the pack over as the first argument.
+        "openWith": std::env::args_os().nth(1).map(PathBuf::from).filter(|p| p.exists()),
         "keyFromEnvironment": std::env::var("CURSEFORGE_API_KEY").is_ok(),
     })
 }

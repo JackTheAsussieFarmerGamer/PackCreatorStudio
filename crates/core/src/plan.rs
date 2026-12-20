@@ -168,7 +168,8 @@ pub fn make(ctx: &Ctx, pack: &Pack) -> Result<Plan> {
         }
     }
     if removed_files > 0 {
-        notes.push(format!("{removed_files} client-only files left out, such as resource packs and player options."));
+        let files = if removed_files == 1 { "file" } else { "files" };
+        notes.push(format!("Left out {removed_files} client-only {files}, such as resource packs or player options."));
     }
     // Bundled mods that are also linked would otherwise be listed twice.
     let linked: Vec<&str> = pack.linked.iter().map(|l| l.path.as_str()).collect();

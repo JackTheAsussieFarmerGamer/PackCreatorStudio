@@ -187,6 +187,11 @@ impl Http {
 
     /// Download a file into the cache, trying each address, and check it.
     pub fn download(&self, urls: &[String], hashes: &Hashes, cancel: &AtomicBool) -> Result<PathBuf> {
+        self.download_with(urls, hashes, cancel, &|_| {})
+    }
+
+    /// The same, calling `progress` with the number of bytes so far.
+    pub fn download_with(&self, urls: &[String], hashes: &Hashes, cancel: &AtomicBool, progress: &dyn Fn(usize)) -> Result<PathBuf> {
         let path = self.cached_file(urls, hashes);
         if path.is_file() && hashes.matches(&path) {
             return Ok(path);
@@ -199,6 +204,7 @@ impl Http {
                 let mut reader = response.body_mut().with_config().limit(4 << 30).reader();
                 let mut file = tempfile::NamedTempFile::new_in(path.parent().unwrap())?;
                 let mut buffer = vec![0; 64 * 1024];
+                let mut received = 0;
                 loop {
                     if cancel.load(Ordering::Relaxed) {
                         bail!("Cancelled.");
@@ -208,6 +214,8 @@ impl Http {
                         break;
                     }
                     file.write_all(&buffer[..n])?;
+                    received += n;
+                    progress(received);
                 }
                 if !hashes.matches(file.path()) {
                     bail!("{} sent a file that does not match the pack's checksum", host_of(url));

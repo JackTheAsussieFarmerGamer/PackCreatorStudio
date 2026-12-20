@@ -10,7 +10,7 @@
 }
 :root[data-theme="dark"] {
   --bg: #171815; --panel: #20221d; --raised: #2a2d26; --line: #363a30; --line-strong: #7b8371;
-  --text: #eceee6; --muted: #a9af9f; --grass: #3a7f33; --grass-hover: #458f3d; --grass-soft: #283a23; --focus: #84d072;
+  --text: #eceee6; --muted: #a9af9f; --grass: #3a7f33; --grass-hover: #316c2b; --grass-soft: #283a23; --focus: #84d072;
   --dirt: #b98a64; --good: #84d072; --warn: #e8b45a; --bad: #f2917f; --bad-soft: #3a2420;
   color-scheme: dark;
 }
@@ -59,7 +59,13 @@ button.quiet { background: transparent; border-color: transparent; }
 button.quiet:hover:not(:disabled), button.quiet[aria-current] { background: var(--raised); }
 
 input:not([type="checkbox"]), select { min-height: 38px; width: 100%; padding: 6px 10px; background: var(--bg); border: 1px solid var(--line-strong); border-radius: 4px; user-select: text; }
-select { background-color: var(--bg); }
+select {
+  appearance: none; padding-right: 34px; text-overflow: ellipsis;
+  background-color: var(--bg);
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(-45deg, transparent 50%, var(--muted) 50%);
+  background-position: right 18px center, right 12px center; background-size: 6px 6px; background-repeat: no-repeat;
+}
+option { background: var(--panel); color: var(--text); }
 input::placeholder { color: var(--muted); opacity: 1; }
 input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var(--grass); flex: none; }
 .check { display: inline-flex; gap: 10px; align-items: center; min-height: 28px; }
@@ -69,10 +75,8 @@ header { display: flex; align-items: center; gap: 16px; padding: 10px 18px 20px;
 header::after {
   content: ""; position: absolute; inset: auto 0 0; height: 10px;
   background:
-    linear-gradient(var(--edge-b) 0 0) 0 0 / 35px 5px repeat-x,
-    conic-gradient(from 90deg at 5px 0, var(--edge-a) 0 0) 0 0 / 100% 5px,
-    repeating-linear-gradient(90deg, var(--edge-a) 0 10px, var(--edge-c) 10px 15px, var(--edge-a) 15px 20px, var(--edge-c) 20px 35px) 0 5px / auto 5px repeat-x;
-  image-rendering: pixelated;
+    linear-gradient(var(--edge-b) 0 0) 0 0 / 100% 5px no-repeat,
+    repeating-linear-gradient(90deg, var(--edge-a) 0 10px, var(--edge-c) 10px 15px, var(--edge-a) 15px 30px, var(--edge-c) 30px 45px, var(--edge-a) 45px 50px, var(--edge-c) 50px 60px) 0 5px / 100% 5px no-repeat;
 }
 .logo { border: 0; background: none; padding: 4px; font-weight: 700; gap: 9px; white-space: nowrap; }
 .logo svg { width: 27px; height: 31px; }
