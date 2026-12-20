@@ -478,13 +478,17 @@ async function welcome() {
   start.settings = await api.setSetting('seen_intro', true);
 }
 
+const CHANGES = [['major', 'Major'], ['new', 'New'], ['fixes', 'Small bug fixes']] as const;
+
 /** Pops up once for each version, and again from the Help screen. */
 async function whatsNew() {
   start.settings = await api.setSetting('seen_version', start.version);
-  if (!start.whatsNew.length) return;
+  const notes = start.whatsNew;
+  if (!notes) return;
   const box = h('dialog', { class: 'window', 'aria-labelledby': 'whats-new' },
     h('h1', { id: 'whats-new' }, `What’s new in ${start.version}`),
-    h('ul', { class: 'notes' }, ...start.whatsNew.map((change) => h('li', {}, change))),
+    h('div', { class: 'changes', tabIndex: 0 }, ...CHANGES.filter(([kind]) => notes[kind].length).map(([kind, name]) =>
+      h('section', { class: kind }, h('h2', {}, name), h('ul', { class: 'notes' }, ...notes[kind].map((change) => h('li', {}, change)))))),
     h('p', { class: 'muted' }, 'Something not working? ', reportLink('Report a problem'), ' so it can be fixed.'),
     h('div', { class: 'row end' }, h('button', { class: 'primary', autofocus: true, onclick: () => box.close() }, 'Got it')));
   document.body.append(box);

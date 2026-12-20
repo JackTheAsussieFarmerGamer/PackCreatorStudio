@@ -1,13 +1,21 @@
 {
-  "about": "Shown once in the app after an update. Add each release at the top, with the same version as Cargo.toml. Keep it to a few short lines.",
+  "about": "Shown once in the app after an update. Add each release at the top, with the same version as Cargo.toml. 'major' is for fixes to things that broke the app, or broke something everyone used. 'new' is for new things. 'fixes' is for small bug fixes. Leave out a list you do not need, and keep each line short.",
   "releases": [
     {
       "version": "3.0.0",
-      "changes": [
-        "Rebuilt from scratch, with a blocky new look.",
-        "You get one small server.jar. Put it on a server and it downloads the mods, the loader and the right Java by itself.",
-        "Works with Forge, NeoForge, Fabric and Quilt, from Minecraft 1.7.10 up.",
+      "major": [
+        "The old Windows app could delete your original pack. Your pack is now only read, never changed.",
+        "Servers would not start until you set up the loader by hand. Now the server does that itself."
+      ],
+      "new": [
+        "Full redo of the app's backend.",
+        "Support for Linux.",
+        "A new blocky look.",
+        "You get one small server.jar. The server downloads the mods, the loader and the right Java.",
         "Every mod says why it was kept or left out, and you can change any of them."
+      ],
+      "fixes": [
+        "Servers no longer always ask for 6 GB of memory. They use what the server has."
       ]
     }
   ]

@@ -23,7 +23,7 @@ export interface Plan {
 }
 
 export interface Start {
-  version: string; whatsNew: string[]; system: string; home: string; repo: string; settings: Settings; definitions: Definition[]; downloads: string; keyFromEnvironment: boolean;
+  version: string; whatsNew: Record<'major' | 'new' | 'fixes', string[]> | null; system: string; home: string; repo: string; settings: Settings; definitions: Definition[]; downloads: string; keyFromEnvironment: boolean;
   openWith: string | null;
   loaders: { id: string; name: string }[];
 }

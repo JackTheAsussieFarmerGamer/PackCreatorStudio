@@ -111,7 +111,12 @@ main { flex: 1; overflow-y: auto; scroll-padding: 80px 0 16px; min-height: 0; ou
 .window, .page { background: var(--bg); color: var(--text); border: 2px solid var(--edge); box-shadow: inset 3px 3px var(--lit), inset -3px -3px var(--shade); }
 .page { max-width: 900px; margin: 0 auto; padding: 26px 28px 30px; display: flex; flex-direction: column; gap: 20px; }
 dialog.window { width: min(560px, calc(100vw - 48px)); padding: 24px 28px; }
-dialog[open].window { display: flex; flex-direction: column; gap: 16px; height: fit-content; }
+dialog[open].window { display: flex; flex-direction: column; gap: 16px; height: fit-content; max-height: calc(100vh - 40px); overflow: hidden; }
+/* Only the list scrolls, so the button is always in reach. */
+.changes { display: grid; gap: 14px; overflow-y: auto; min-height: 0; scrollbar-color: var(--stone) transparent; }
+.changes section { display: grid; gap: 6px; padding-left: 12px; border-left: 4px solid var(--line-strong); }
+.changes .major { border-color: var(--bad); } .changes .major h2 { color: var(--bad); }
+.changes .new { border-color: var(--edge-a); } .changes .new h2 { color: var(--good); }
 dialog::backdrop { background: rgb(0 0 0 / 0.6); }
 .end { justify-content: flex-end; }
 .heading { display: grid; gap: 4px; }

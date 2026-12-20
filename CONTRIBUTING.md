@@ -161,7 +161,8 @@ Without the key, releases still build, and the app links to the download page.
 For each release:
 
 1. Change `version` in `Cargo.toml` and `app/package.json`, and add it to the Flatpak's `metainfo.xml`.
-2. Add the version and what changed to [data/whats-new.json](data/whats-new.json). The app shows this once after
-   the update. A test fails if you forget.
+2. Add the version and what changed to [data/whats-new.json](data/whats-new.json). `major` is for fixes to things
+   that broke the app or something everyone used, then `new`, then `fixes` for small bugs. The app shows this once
+   after the update. A test fails if you forget.
 3. Push a tag such as `v3.0.0`. GitHub builds everything and makes a draft release.
 4. Try the downloads, then publish the draft.

@@ -2,7 +2,7 @@
 
 use crate::{versions, Ctx, APP_VERSION, REPO};
 use anyhow::Result;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 #[derive(Debug, Serialize)]
@@ -21,12 +21,20 @@ pub fn check(ctx: &Ctx) -> Result<Option<Update>> {
     }))
 }
 
-/// The notes for one version, from data/whats-new.json.
-pub fn whats_new(version: &str) -> Vec<String> {
-    let file: Value = serde_json::from_str(include_str!("../../../data/whats-new.json")).expect("data/whats-new.json");
-    let release = file["releases"].as_array().into_iter().flatten().find(|r| r["version"] == version);
-    let changes = release.and_then(|r| r["changes"].as_array());
-    changes.into_iter().flatten().filter_map(|c| c.as_str()).map(String::from).collect()
+/// What changed in one version, from data/whats-new.json. Lists that are not there stay empty.
+#[derive(Debug, Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Release {
+    pub version: String,
+    pub major: Vec<String>,
+    pub new: Vec<String>,
+    pub fixes: Vec<String>,
+}
+
+pub fn whats_new(version: &str) -> Option<Release> {
+    let mut file: Value = serde_json::from_str(include_str!("../../../data/whats-new.json")).expect("data/whats-new.json");
+    let releases: Vec<Release> = serde_json::from_value(file["releases"].take()).expect("data/whats-new.json");
+    releases.into_iter().find(|r| r.version == version)
 }
 
 #[cfg(test)]
@@ -35,7 +43,8 @@ mod tests {
 
     #[test]
     fn this_version_has_notes() {
-        assert!(!whats_new(APP_VERSION).is_empty(), "Add {APP_VERSION} to data/whats-new.json");
-        assert!(whats_new("0.0.1").is_empty());
+        let notes = whats_new(APP_VERSION).unwrap_or_else(|| panic!("Add {APP_VERSION} to data/whats-new.json"));
+        assert!(notes.major.len() + notes.new.len() + notes.fixes.len() > 0);
+        assert!(whats_new("0.0.1").is_none());
     }
 }
