@@ -202,7 +202,7 @@ fn may_download_java(ctx: &Ctx, plan: &plan::Plan) -> Result<bool> {
         _ if ctx.settings.text("install_mode") == "first_boot" || plan.loader.is_empty() || plan.minecraft.is_empty() => return Ok(false),
         _ => {}
     }
-    let need = java::need(ctx, versions::server(ctx, &plan.minecraft)?.java);
+    let need = java::need(ctx, loaders::get(&plan.loader)?.java(ctx, &plan.minecraft)?);
     if need.found {
         return Ok(false);
     }

@@ -1,7 +1,7 @@
-__pycache__/
-*.pyc
-.venv/
-venv/
 build/
 dist/
-settings.json
+target/
+node_modules/
+app/dist/
+app/src-tauri/gen/
+out/

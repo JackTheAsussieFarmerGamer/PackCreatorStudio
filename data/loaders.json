@@ -18,6 +18,7 @@
       "versions": { "type": "meta", "url": "https://meta.quiltmc.org/v3/versions/loader/{mc}" },
       "installer": { "maven": "https://maven.quiltmc.org/repository/release/org/quiltmc/quilt-installer" },
       "install_args": ["install", "server", "{mc}", "{loader}", "--download-server", "--install-dir=."],
+      "installer_java": 17,
       "launcher": { "jar": "quilt-server-launch.jar", "properties": "quilt-server-launcher.properties" }
     },
     {

@@ -27,6 +27,9 @@ pub struct Loader {
     /// Set when the installer is separate from the loader (Fabric and Quilt).
     pub installer: Option<Installer>,
     pub install_args: Vec<String>,
+    /// The oldest Java the installer runs on, when that is newer than old Minecraft versions need.
+    #[serde(default)]
+    pub installer_java: u64,
     /// The jar that starts the server, and the file that tells it where Minecraft is.
     pub launcher: Option<Launcher>,
     /// A jar that downloads everything on first start.
@@ -119,6 +122,11 @@ impl Loader {
         Ok((format!("{base}/{full}/{name}"), name))
     }
 
+    /// The Java version that runs the installer. The server itself uses the one Minecraft asks for.
+    pub fn java(&self, ctx: &Ctx, minecraft: &str) -> Result<u64> {
+        Ok(versions::server(ctx, minecraft)?.java.max(self.installer_java))
+    }
+
     fn installer_version(&self, ctx: &Ctx) -> Result<String> {
         let installer = self.installer.as_ref().ok_or_else(|| anyhow!("{} has no separate installer.", self.name))?;
         let mut found = versions::maven(ctx, &installer.maven)?;
@@ -160,6 +168,13 @@ pub fn first_boot(ctx: &Ctx, loader: &Loader, minecraft: &str, version: &LoaderV
         fetch(ctx, &url.replace("{installer}", &loader.installer_version(ctx)?), &server_jar)?;
         return Ok(Installed { folder, setup: None });
     }
+    let server_java = versions::server(ctx, minecraft)?.java;
+    if !loader.uses_starter(minecraft) && loader.java(ctx, minecraft)? > server_java {
+        bail!(
+            "{} cannot install itself on a Minecraft {minecraft} server, because its installer needs Java {} and the server needs Java {server_java}. Set \"Install the loader\" to \"Now, inside the zip\".",
+            loader.name, loader.installer_java
+        );
+    }
     let (url, name) = loader.installer(ctx, minecraft, version)?;
     fetch(ctx, &url, &folder.path().join(&name))?;
     if loader.uses_starter(minecraft) {
@@ -180,7 +195,7 @@ pub fn first_boot(ctx: &Ctx, loader: &Loader, minecraft: &str, version: &LoaderV
 
 /// Run the loader's own installer now.
 pub fn install(ctx: &Ctx, loader: &Loader, minecraft: &str, version: &LoaderVersion, allow_java: bool) -> Result<Installed> {
-    let java = java::get(ctx, versions::server(ctx, minecraft)?.java, allow_java)?;
+    let java = java::get(ctx, loader.java(ctx, minecraft)?, allow_java)?;
     ctx.stage(format!("Installing {} {}", loader.name, version.version));
     let folder = tempfile::tempdir()?;
     let dir = folder.path();

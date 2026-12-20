@@ -1,0 +1,43 @@
+{
+  "about": "Every setting, with its default. The app's settings screen and the CLI flags are both made from this file. To change a default in your own build, change it here.",
+  "settings": [
+    { "key": "client_mods", "group": "Mods", "label": "Client-only mods", "help": "Mods that only do something on a player's computer. Many of them stop a server from starting.", "type": "choice", "options": { "remove": "Remove", "warn": "Keep, but warn me", "keep": "Keep everything" }, "default": "remove" },
+    { "key": "client_files", "group": "Mods", "label": "Remove client-only files", "help": "Resource packs, shaders, screenshots, saves and player options.", "type": "bool", "default": true },
+    { "key": "include_optional", "group": "Mods", "label": "Include optional mods", "help": "Mods the pack says a server can do without.", "type": "bool", "default": true },
+    { "key": "remove_duplicates", "group": "Mods", "label": "Remove duplicate mods", "help": "When the same mod is in the pack twice, keep the newest.", "type": "bool", "default": true },
+    { "key": "download_mods", "group": "Mods", "label": "Download mods", "help": "Packs hold links to their mods. With this off, linked mods are only listed.", "type": "bool", "default": true },
+    { "key": "apply_overrides", "group": "Mods", "label": "Include the pack's own files", "help": "Configs, scripts and other files from the pack's overrides folders.", "type": "bool", "default": true },
+
+    { "key": "install_mode", "group": "Server", "label": "Install the loader", "help": "Installing it now gives a bigger zip that starts right away. That zip contains Mojang's server files, so use it for your own server and don't share it.", "type": "choice", "options": { "export": "Now, inside the zip", "first_boot": "When the server first starts" }, "default": "export" },
+    { "key": "memory_mb", "group": "Server", "label": "Server memory (MB)", "help": "Used by the start scripts. Hosting panels set their own.", "type": "number", "min": 1024, "max": 65536, "step": 512, "default": 4096 },
+    { "key": "start_sh", "group": "Server", "label": "Add start.sh", "help": "For Linux and macOS.", "type": "bool", "default": true },
+    { "key": "start_bat", "group": "Server", "label": "Add start.bat", "help": "For Windows.", "type": "bool", "default": true },
+    { "key": "preset", "group": "Server", "label": "server.properties preset", "help": "Starting values for the server.", "type": "preset", "default": "default" },
+    { "key": "motd", "group": "Server", "label": "Message of the day", "help": "Shown in the server list. Leave empty to use the preset.", "type": "text", "default": "" },
+    { "key": "max_players", "group": "Server", "label": "Player limit", "help": "0 uses the preset.", "type": "number", "min": 0, "max": 10000, "step": 1, "default": 0 },
+    { "key": "view_distance", "group": "Server", "label": "View distance", "help": "0 uses the preset.", "type": "number", "min": 0, "max": 32, "step": 1, "default": 0 },
+
+    { "key": "output_folder", "group": "Export", "label": "Save zips to", "help": "Leave empty for your Downloads folder.", "type": "folder", "default": "" },
+    { "key": "zip_name", "group": "Export", "label": "Zip name", "help": "{pack}, {version}, {mc} and {loader} are filled in for you.", "type": "text", "default": "{pack}-{version}-server.zip" },
+    { "key": "ask_replace", "group": "Export", "label": "Ask before replacing a file", "help": "With this off, a zip with the same name is replaced.", "type": "bool", "default": true },
+    { "key": "server_readme", "group": "Export", "label": "Add SERVER_README.md", "help": "How to start the server, and what was removed.", "type": "bool", "default": true },
+    { "key": "build_report", "group": "Export", "label": "Save a report next to the zip", "help": "Every mod and what happened to it.", "type": "bool", "default": true },
+    { "key": "keep_folder", "group": "Export", "label": "Also save an unzipped copy", "help": "A normal folder next to the zip.", "type": "bool", "default": false },
+
+    { "key": "curseforge_key", "group": "Downloads", "label": "CurseForge API key", "help": "Needed to download mods from CurseForge packs. It stays on this computer.", "type": "secret", "default": "" },
+    { "key": "java_download", "group": "Downloads", "label": "Getting Java", "help": "Installing a loader needs Java. The copy is only used by this app.", "type": "choice", "options": { "ask": "Ask me first", "always": "Download it when needed", "never": "Only use Java I have installed" }, "default": "ask" },
+    { "key": "download_workers", "group": "Downloads", "label": "Downloads at once", "help": "Lower this if your connection struggles.", "type": "number", "min": 1, "max": 16, "step": 1, "default": 8 },
+    { "key": "cache_folder", "group": "Downloads", "label": "Keep downloads in", "help": "Leave empty for the normal place.", "type": "folder", "default": "" },
+
+    { "key": "refresh_versions", "group": "Updates", "label": "Refresh versions automatically", "help": "Looks for new Minecraft and loader versions once a day.", "type": "bool", "default": true },
+    { "key": "update_data", "group": "Updates", "label": "Update the client-only mod list", "help": "Gets community additions without a new version of the app.", "type": "bool", "default": true },
+    { "key": "update_app", "group": "Updates", "label": "Check for app updates", "help": "Tells you when a new version is out.", "type": "bool", "default": true },
+    { "key": "theme", "group": "Appearance", "label": "Theme", "help": "", "type": "choice", "options": { "system": "Same as my computer", "dark": "Dark", "light": "Light" }, "default": "system" },
+
+    { "key": "fallback_version", "group": "Hidden", "label": "Minecraft version when a pack does not say", "help": "", "type": "text", "default": "" },
+    { "key": "fallback_loader", "group": "Hidden", "label": "Loader when a pack does not say", "help": "", "type": "text", "default": "" },
+    { "key": "seen_intro", "group": "Internal", "label": "", "help": "", "type": "bool", "default": false },
+    { "key": "cli_welcomed", "group": "Internal", "label": "", "help": "", "type": "bool", "default": false },
+    { "key": "dismissed_update", "group": "Internal", "label": "", "help": "", "type": "text", "default": "" }
+  ]
+}
