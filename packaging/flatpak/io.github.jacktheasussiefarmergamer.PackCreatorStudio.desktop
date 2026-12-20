@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Pack Creator Studio
+Comment=Turn Minecraft modpacks into server packs
+Exec=pack-creator-studio
+Icon=io.github.jacktheasussiefarmergamer.PackCreatorStudio
+Categories=Utility;Game;
+Keywords=minecraft;modpack;server;modrinth;curseforge;
+StartupWMClass=pack-creator-studio

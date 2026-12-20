@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.jacktheasussiefarmergamer.PackCreatorStudio</id>
+  <name>Pack Creator Studio</name>
+  <summary>Turn Minecraft modpacks into server packs</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <developer id="io.github.jacktheasussiefarmergamer"><name>Jack The Aussie Farmer Gamer</name></developer>
+  <description>
+    <p>Drop in a Modrinth or CurseForge modpack and get one zip that runs a server. Client-only mods are left out and the mod loader is already installed.</p>
+  </description>
+  <launchable type="desktop-id">io.github.jacktheasussiefarmergamer.PackCreatorStudio.desktop</launchable>
+  <url type="homepage">https://github.com/JackTheAsussieFarmerGamer/PackCreatorStudio</url>
+  <url type="bugtracker">https://github.com/JackTheAsussieFarmerGamer/PackCreatorStudio/issues</url>
+  <content_rating type="oars-1.1"/>
+  <releases><release version="3.0.0" date="2026-12-20"/></releases>
+</component>
