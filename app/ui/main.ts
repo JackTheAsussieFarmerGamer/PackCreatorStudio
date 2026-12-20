@@ -489,8 +489,9 @@ async function whatsNew() {
     h('h1', { id: 'whats-new' }, `What’s new in ${start.version}`),
     h('div', { class: 'changes', tabIndex: 0 }, ...CHANGES.filter(([kind]) => notes[kind].length).map(([kind, name]) =>
       h('section', { class: kind }, h('h2', {}, name), h('ul', { class: 'notes' }, ...notes[kind].map((change) => h('li', {}, change)))))),
-    h('p', { class: 'muted' }, 'Something not working? ', reportLink('Report a problem'), ' so it can be fixed.'),
-    h('div', { class: 'row end' }, h('button', { class: 'primary', autofocus: true, onclick: () => box.close() }, 'Got it')));
+    h('div', { class: 'row' },
+      h('p', { class: 'grow muted' }, 'Something not working? ', reportLink('Report a problem'), ' so it can be fixed.'),
+      h('button', { class: 'primary', autofocus: true, onclick: () => box.close() }, 'Got it')));
   document.body.append(box);
   box.showModal();
   await new Promise((closed) => box.addEventListener('close', closed, { once: true }));

@@ -51,7 +51,7 @@ code { font: 0.93em ui-monospace, "Cascadia Mono", Consolas, "DejaVu Sans Mono",
 .number, .count, dd { font-variant-numeric: tabular-nums; }
 .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .center { justify-content: center; }
-.grow { flex: 1; }
+.grow { flex: 1; max-width: none; }
 .skip { position: absolute; left: -999px; z-index: 5; background: var(--panel); padding: 8px 12px; }
 .skip:focus { left: 8px; top: 8px; }
 
@@ -110,15 +110,22 @@ nav ol { display: flex; justify-content: center; gap: 4px; padding: 0; list-styl
 main { flex: 1; overflow-y: auto; scroll-padding: 80px 0 16px; min-height: 0; outline: none; padding: 40px 24px 28px; background: var(--wall-color) var(--wall); image-rendering: pixelated; scrollbar-color: var(--stone) var(--edge); }
 .window, .page { background: var(--bg); color: var(--text); border: 2px solid var(--edge); box-shadow: inset 3px 3px var(--lit), inset -3px -3px var(--shade); }
 .page { max-width: 900px; margin: 0 auto; padding: 26px 28px 30px; display: flex; flex-direction: column; gap: 20px; }
-dialog.window { width: min(560px, calc(100vw - 48px)); padding: 24px 28px; }
+dialog.window { width: min(900px, calc(100vw - 48px)); padding: 24px 28px; }
 dialog[open].window { display: flex; flex-direction: column; gap: 16px; height: fit-content; max-height: calc(100vh - 40px); overflow: hidden; }
-/* Only the list scrolls, so the button is always in reach. */
-.changes { display: grid; gap: 14px; overflow-y: auto; min-height: 0; scrollbar-color: var(--stone) transparent; }
+/* Only the list scrolls, so the button is always in reach. A shadow marks an edge with more
+   behind it: the plain covers move with the list and hide the shadow at either end. */
+.changes {
+  display: grid; gap: 14px; overflow-y: auto; min-height: 0; padding-right: 16px;
+  background:
+    linear-gradient(var(--bg) 50%, transparent) top / 100% 36px no-repeat local,
+    linear-gradient(transparent, var(--bg) 50%) bottom / 100% 36px no-repeat local,
+    linear-gradient(rgb(0 0 0 / 0.35), transparent) top / 100% 14px no-repeat scroll,
+    linear-gradient(transparent, rgb(0 0 0 / 0.35)) bottom / 100% 14px no-repeat scroll;
+  scrollbar-color: var(--stone) transparent; }
 .changes section { display: grid; gap: 6px; padding-left: 12px; border-left: 4px solid var(--line-strong); }
 .changes .major { border-color: var(--bad); } .changes .major h2 { color: var(--bad); }
 .changes .new { border-color: var(--edge-a); } .changes .new h2 { color: var(--good); }
 dialog::backdrop { background: rgb(0 0 0 / 0.6); }
-.end { justify-content: flex-end; }
 .heading { display: grid; gap: 4px; }
 footer { display: flex; align-items: center; gap: 12px; padding: 12px 24px; background: var(--panel); border-top: 2px solid var(--edge); box-shadow: inset 0 2px var(--lit); position: relative; z-index: 2; flex: none; }
 .notice { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 8px 24px; background: var(--grass-soft); border-bottom: 2px solid var(--edge); position: relative; z-index: 3; }

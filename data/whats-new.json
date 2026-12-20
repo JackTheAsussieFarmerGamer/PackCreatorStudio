@@ -5,17 +5,23 @@
       "version": "3.0.0",
       "major": [
         "The old Windows app could delete your original pack. Your pack is now only read, never changed.",
+        "Building a pack again wiped the whole server folder, worlds included. Now only server.jar is replaced, and your worlds, changed settings and added mods stay.",
         "Servers would not start until you set up the loader by hand. Now the server does that itself."
       ],
       "new": [
-        "Full redo of the app's backend.",
-        "Support for Linux.",
-        "A new blocky look.",
+        "Full redo of the app's backend. Nothing from the old app was kept.",
+        "Support for Linux, as an AppImage, Flatpak, deb or rpm.",
+        "A new blocky look, with a light and a dark theme.",
         "You get one small server.jar. The server downloads the mods, the loader and the right Java.",
-        "Every mod says why it was kept or left out, and you can change any of them."
+        "Works with Forge, NeoForge, Fabric and Quilt, from Minecraft 1.7.10 to the newest.",
+        "Every mod says why it was kept or left out, and you can change any of them.",
+        "Mods that cannot be downloaded for you come with a link, so you can add them yourself.",
+        "Report a problem from inside the app. It fills in the details for you."
       ],
       "fixes": [
-        "Servers no longer always ask for 6 GB of memory. They use what the server has."
+        "Servers no longer always ask for 6 GB of memory. They use what the server has.",
+        "Client-only mods that do not say so in their own file are now caught too.",
+        "Your settings are saved even when the app is in a read-only folder."
       ]
     }
   ]
