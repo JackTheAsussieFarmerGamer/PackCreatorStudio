@@ -29,7 +29,9 @@ struct App {
 type Answer<T = Value> = Result<T, String>;
 
 fn explain(error: packstudio_core::Error) -> String {
-    format!("{error:#}")
+    // Causes follow in brackets, because the messages are whole sentences.
+    let causes: Vec<_> = error.chain().skip(1).map(|c| c.to_string()).collect();
+    if causes.is_empty() { error.to_string() } else { format!("{error} ({})", causes.join(": ")) }
 }
 
 /// Public key for checking app updates. Builds without one only link to the download page.
@@ -74,6 +76,10 @@ impl App {
 fn start(state: State<App>) -> Value {
     json!({
         "version": APP_VERSION,
+        "whatsNew": update::whats_new(APP_VERSION),
+        // For problem reports. The home folder is only used to take it out of them.
+        "system": format!("{} {}", std::env::consts::OS, std::env::consts::ARCH),
+        "home": packstudio_core::paths::home(),
         "repo": format!("https://github.com/{REPO}"),
         "settings": state.settings.lock().unwrap().values(),
         "definitions": *DEFINITIONS,
@@ -97,7 +103,7 @@ fn reset_settings(state: State<App>) -> Answer {
     let mut settings = state.settings.lock().unwrap();
     let mut fresh = Settings::default();
     // Resetting should not replay the intro or throw away a key that is hard to get back.
-    for key in ["seen_intro", "cli_welcomed", "curseforge_key"] {
+    for key in ["seen_intro", "seen_version", "cli_welcomed", "curseforge_key"] {
         let _ = fresh.set(key, settings.values()[key].clone());
     }
     fresh.save().map_err(explain)?;

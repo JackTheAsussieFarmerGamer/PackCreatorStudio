@@ -1,8 +1,9 @@
-//! Check GitHub for a newer version of the app.
+//! Check GitHub for a newer version of the app, and say what changed in this one.
 
 use crate::{versions, Ctx, APP_VERSION, REPO};
 use anyhow::Result;
 use serde::Serialize;
+use serde_json::Value;
 
 #[derive(Debug, Serialize)]
 pub struct Update {
@@ -18,4 +19,23 @@ pub fn check(ctx: &Ctx) -> Result<Option<Update>> {
         version: tag.trim_start_matches('v').into(),
         page: format!("https://github.com/{REPO}/releases/tag/{tag}"),
     }))
+}
+
+/// The notes for one version, from data/whats-new.json.
+pub fn whats_new(version: &str) -> Vec<String> {
+    let file: Value = serde_json::from_str(include_str!("../../../data/whats-new.json")).expect("data/whats-new.json");
+    let release = file["releases"].as_array().into_iter().flatten().find(|r| r["version"] == version);
+    let changes = release.and_then(|r| r["changes"].as_array());
+    changes.into_iter().flatten().filter_map(|c| c.as_str()).map(String::from).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn this_version_has_notes() {
+        assert!(!whats_new(APP_VERSION).is_empty(), "Add {APP_VERSION} to data/whats-new.json");
+        assert!(whats_new("0.0.1").is_empty());
+    }
 }

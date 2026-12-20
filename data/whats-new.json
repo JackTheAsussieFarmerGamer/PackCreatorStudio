@@ -1,0 +1,14 @@
+{
+  "about": "Shown once in the app after an update. Add each release at the top, with the same version as Cargo.toml. Keep it to a few short lines.",
+  "releases": [
+    {
+      "version": "3.0.0",
+      "changes": [
+        "Rebuilt from scratch, with a blocky new look.",
+        "You get one small server.jar. Put it on a server and it downloads the mods, the loader and the right Java by itself.",
+        "Works with Forge, NeoForge, Fabric and Quilt, from Minecraft 1.7.10 up.",
+        "Every mod says why it was kept or left out, and you can change any of them."
+      ]
+    }
+  ]
+}

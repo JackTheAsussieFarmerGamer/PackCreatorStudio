@@ -27,6 +27,7 @@
     { "key": "fallback_loader", "group": "Hidden", "label": "Loader when a pack does not say", "help": "", "type": "text", "default": "" },
     { "key": "seen_intro", "group": "Internal", "label": "", "help": "", "type": "bool", "default": false },
     { "key": "cli_welcomed", "group": "Internal", "label": "", "help": "", "type": "bool", "default": false },
-    { "key": "dismissed_update", "group": "Internal", "label": "", "help": "", "type": "text", "default": "" }
+    { "key": "dismissed_update", "group": "Internal", "label": "", "help": "", "type": "text", "default": "" },
+    { "key": "seen_version", "group": "Internal", "label": "", "help": "", "type": "text", "default": "" }
   ]
 }

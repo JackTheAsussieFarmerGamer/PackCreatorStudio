@@ -1,0 +1,37 @@
+name: Something went wrong
+description: The app, or a server made with it, did not work.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: This page is public. Take out anything private first, such as your CurseForge key, server address or real name.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Say what you did, and what you expected instead.
+    validations:
+      required: true
+  - type: input
+    id: pack
+    attributes:
+      label: Which modpack?
+      description: A link to it, and its version.
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: At the top of the Help screen.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Your system
+      placeholder: Windows 11, or a hosting panel
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: The app's log. If the server did not start, paste the last 50 lines of the server's log instead.
+      render: text

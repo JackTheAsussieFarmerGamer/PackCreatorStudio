@@ -121,7 +121,20 @@ function draw() {
   main.replaceChildren(h('div', { class: 'page' }, ...views[page]().filter(Boolean) as Node[]));
 }
 
-const error = () => problem && h('div', { class: 'problem box', role: 'alert' }, h('p', {}, problem));
+const error = () => problem && h('div', { class: 'problem box', role: 'alert' }, h('p', {}, problem), h('p', { class: 'help' }, reportLink('Report this on GitHub', problem)));
+
+/** Opens a filled-in issue form. Nothing is sent until the user submits it there. */
+function reportLink(text: string, what = '') {
+  return h('a', { href: `${start.repo}/issues`, onclick: (event: Event) => {
+    event.preventDefault();
+    const clean = (words: string) => [[start.home, '~'], [String(start.settings.curseforge_key), '(key)']]
+      .reduce((all, [secret, instead]) => secret ? all.replaceAll(secret, instead) : all, words);
+    const form = new URLSearchParams({ template: 'problem.yml', version: start.version, system: start.system });
+    if (what) form.set('what', clean(what).slice(0, 1000));
+    if (what && log.length) form.set('log', clean(log.map((l) => l.text).join('\n')).slice(-2000));
+    api.openLink(`${start.repo}/issues/new?${form}`).catch((e) => tell(String(e)));
+  } }, text, icon('link'));
+}
 const heading = (title: string, text?: string) => h('div', { class: 'heading' }, h('h1', {}, title), text ? h('p', { class: 'muted' }, text) : null);
 
 // ---------------------------------------------------------------- progress
@@ -445,9 +458,10 @@ const helpView = (): Child[] => [
     h('p', {}, 'Look at the last lines of its log. A client-only mod that slipped through is the usual cause: untick it in the Mods step and export again. If a kept mod asks for one that was left out, tick that one.')),
   h('section', { class: 'guide' }, h('h2', {}, 'About'),
     h('p', {}, 'Made by ', link('https://github.com/JackTheAsussieFarmerGamer', 'Jack The Aussie Farmer Gamer'), '. Free and open source under GPL-3.0.'),
-    h('p', {}, link(start.repo, 'Source code'), ' ', link(`${start.repo}/issues`, 'Report a problem')),
+    h('p', {}, link(start.repo, 'Source code'), ' ', reportLink('Report a problem')),
+    h('p', {}, 'The pixel font is ', link('https://github.com/scfried/soft-type-jersey', 'Jersey 10'), ', under the SIL Open Font License.'),
     h('p', { class: 'muted' }, 'Not affiliated with Mojang, Microsoft, Modrinth or CurseForge.'),
-    h('button', { onclick: () => welcome() }, 'Replay intro and walkthrough')),
+    h('div', { class: 'row' }, h('button', { onclick: () => whatsNew() }, 'What’s new'), h('button', { onclick: () => welcome() }, 'Replay intro and walkthrough'))),
 ];
 
 // ---------------------------------------------------------------- starting up
@@ -462,6 +476,21 @@ async function welcome() {
   await playIntro();
   await playTour((to) => { page = to as Page; render(); });
   start.settings = await api.setSetting('seen_intro', true);
+}
+
+/** Pops up once for each version, and again from the Help screen. */
+async function whatsNew() {
+  start.settings = await api.setSetting('seen_version', start.version);
+  if (!start.whatsNew.length) return;
+  const box = h('dialog', { class: 'window', 'aria-labelledby': 'whats-new' },
+    h('h1', { id: 'whats-new' }, `What’s new in ${start.version}`),
+    h('ul', { class: 'notes' }, ...start.whatsNew.map((change) => h('li', {}, change))),
+    h('p', { class: 'muted' }, 'Something not working? ', reportLink('Report a problem'), ' so it can be fixed.'),
+    h('div', { class: 'row end' }, h('button', { class: 'primary', autofocus: true, onclick: () => box.close() }, 'Got it')));
+  document.body.append(box);
+  box.showModal();
+  await new Promise((closed) => box.addEventListener('close', closed, { once: true }));
+  box.remove();
 }
 
 function offerUpdate(u: { version: string; page: string; oneClick: boolean }) {
@@ -487,6 +516,7 @@ async function backgroundChecks() {
 
 async function dropped(paths: string[]) {
   if (busy || !paths.length || document.querySelector('.intro')) return;
+  document.querySelector('dialog')?.close();
   const jars = paths.filter((p) => p.toLowerCase().endsWith('.jar'));
   if (jars.length && plan) { page = 'mods'; await addMods(jars); }
   else if (jars.length) { problem = 'That is a single mod. Drop the whole modpack first.'; go('pack'); }
@@ -509,6 +539,7 @@ async function run() {
   await listen('tauri://drag-leave', () => document.body.classList.remove('dropping'));
 
   if (!start.settings.seen_intro) await welcome();
+  if (start.settings.seen_version !== start.version) await whatsNew();
   if (start.openWith) void load(start.openWith);
   void backgroundChecks();
   setInterval(backgroundChecks, 24 * 60 * 60 * 1000);
