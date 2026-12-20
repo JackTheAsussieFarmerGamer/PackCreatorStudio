@@ -1,6 +1,6 @@
 # PRD: Pack Creator Studio rewrite
 
-Status: **waiting for approval**. Background is in [AUDIT.md](AUDIT.md).
+Status: **approved on 20 December 2026**. Background is in [AUDIT.md](AUDIT.md).
 
 ## Introduction
 
@@ -49,7 +49,7 @@ AppImage must be built on an old base (Ubuntu 22.04) and tested on several distr
    open or write the submission, and AI-written app code must be disclosed. Reviewers can reject an app over it. So:
    - Releases include a `.flatpak` file that installs on Bazzite and other distros.
    - The manifest used for that is marked as AI-assisted and is not for Flathub.
-   - If Jack wants the app on Flathub, he writes that manifest and submits it himself.
+   - If Jack wants the app on Flathub, Jack writes that manifest and submits it.
 2. **CurseForge without a key.** CurseForge manifests hold only project and file numbers, so hash lookups need
    the key. Many exports also include `modlist.html`, which links to each project. Without a key, the app uses
    those links to suggest Modrinth matches. The exact file is not known, so the user confirms them.
@@ -302,5 +302,5 @@ Stories are done in order, in small commits. After approval they are turned into
 
 ## Open questions
 
-- Does Jack want to submit to Flathub himself later?
+- Does Jack want to submit to Flathub later?
 - Should the old `.exe` be removed from `main` before the new release? It can delete a user's source pack.
