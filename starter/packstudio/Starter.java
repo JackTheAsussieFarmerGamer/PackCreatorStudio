@@ -39,6 +39,9 @@ import java.util.zip.ZipInputStream;
 public final class Starter {
     private static final Path ROOT = Paths.get("").toAbsolutePath();
     private static final Path OWN = ROOT.resolve(".packstudio");
+    /** Many hosting containers do not use UTF-8, and Java then cannot open files named in, say, Chinese. */
+    private static final boolean UTF8 = "UTF-8".equalsIgnoreCase(System.getProperty("sun.jnu.encoding"));
+    private static final String SETUP_ONLY = "--packstudio-setup";
     private static final boolean WINDOWS = System.getProperty("os.name").toLowerCase().contains("win");
 
     private final List<String[]> setup = new ArrayList<>();
@@ -74,6 +77,7 @@ public final class Starter {
     }
 
     private int run(String[] args) throws Exception {
+        boolean setupOnly = args.length == 1 && args[0].equals(SETUP_ONLY);
         Files.createDirectories(OWN);
         try (ZipFile zip = new ZipFile(jar.toFile())) {
             for (String line : new String(read(zip.getInputStream(zip.getEntry("setup.txt"))), StandardCharsets.UTF_8).split("\n")) {
@@ -83,12 +87,19 @@ public final class Starter {
             long id = 17;
             for (ZipEntry entry : Collections.list(zip.entries())) id = id * 31 + entry.getName().hashCode() * 7L + entry.getCrc();
             if (!saved("pack").equals(Long.toString(id))) {
-                say("Setting up " + value("name") + ". This takes a few minutes the first time.");
-                unpack(zip);
-                getMods();
-                save("pack", Long.toString(id));
+                if (!UTF8 && !WINDOWS && !setupOnly) {
+                    // Programs started from here do get UTF-8, so let another copy of this one do it.
+                    int code = run(Arrays.asList(ownJava(), "-jar", jar.toString(), SETUP_ONLY));
+                    if (code != 0) return code;
+                } else {
+                    say("Setting up " + value("name") + ". This takes a few minutes the first time.");
+                    unpack(zip);
+                    getMods();
+                    save("pack", Long.toString(id));
+                }
             }
         }
+        if (setupOnly) return 0;
         int wanted = Integer.parseInt(value("java"));
         installLoader();
         List<String> missing = new ArrayList<>();
@@ -204,15 +215,14 @@ public final class Starter {
     private List<String> launch() throws IOException {
         String[] run = all("run").get(0);
         if (run[1].equals("jar")) return Arrays.asList("-jar", run[2]);
-        // Newer Forge and NeoForge write a script, and the details differ between versions, so use theirs.
+        // Newer Forge and NeoForge write a script that passes Java two files of arguments. The rest of
+        // the script differs between versions, so only those two are used.
         Path script = ROOT.resolve(WINDOWS ? "run.bat" : "run.sh");
         if (Files.exists(script)) {
-            for (String line : Files.readAllLines(script, StandardCharsets.UTF_8)) {
-                if (!line.trim().startsWith("java ")) continue;
-                List<String> words = new ArrayList<>(Arrays.asList(line.trim().split("\\s+")));
-                words.removeAll(Arrays.asList("java", "\"$@\"", "$@", "%*", "nogui"));
-                return words;
-            }
+            Matcher found = Pattern.compile("@\\S+_args\\.txt").matcher(new String(Files.readAllBytes(script), StandardCharsets.UTF_8));
+            List<String> files = new ArrayList<>();
+            while (found.find()) files.add(found.group());
+            if (!files.isEmpty()) return files;
         }
         // Older Forge leaves one jar to run, named after its version.
         try (Stream<Path> files = Files.list(ROOT)) {
@@ -256,7 +266,9 @@ public final class Starter {
 
     /** Run a program with this one's input and output, and stop it when this one is stopped. */
     private static int run(List<String> command) throws Exception {
-        Process process = new ProcessBuilder(command).directory(ROOT.toFile()).inheritIO().start();
+        ProcessBuilder builder = new ProcessBuilder(command).directory(ROOT.toFile()).inheritIO();
+        if (!UTF8 && !WINDOWS) builder.environment().put("LC_ALL", "C.UTF-8");
+        Process process = builder.start();
         Thread stop = new Thread(() -> {
             process.destroy(); // asks nicely, so Minecraft saves first
             try {
@@ -282,6 +294,10 @@ public final class Starter {
         return Integer.parseInt(version.startsWith("1.") ? version.substring(2) : version);
     }
 
+    private static String ownJava() {
+        return Paths.get(System.getProperty("java.home"), "bin", WINDOWS ? "java.exe" : "java").toString();
+    }
+
     private static String findJava(Path folder) throws IOException {
         if (!Files.isDirectory(folder)) return null;
         String name = WINDOWS ? "java.exe" : "java";
@@ -293,8 +309,7 @@ public final class Starter {
 
     /** The Java that is already running when it fits, or a copy kept in this folder. */
     private static String java(int version) throws Exception {
-        String own = Paths.get(System.getProperty("java.home"), "bin", WINDOWS ? "java.exe" : "java").toString();
-        if (runningJava() == version) return own;
+        if (runningJava() == version) return ownJava();
         Path folder = OWN.resolve("java").resolve(Integer.toString(version));
         String found = findJava(folder);
         if (found != null) return found;
@@ -327,7 +342,7 @@ public final class Starter {
             }
         }
         say("No copy of Java " + version + " was found for this system. Trying the one that is here.");
-        return own;
+        return ownJava();
     }
 
     private static String field(String json, String name) {

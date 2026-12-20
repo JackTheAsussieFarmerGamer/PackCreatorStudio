@@ -93,13 +93,12 @@
     },
     {
       "id": "US-007",
-      "title": "Install loaders",
+      "title": "Let the server install its loader",
       "description": "As a user, I want the loader already installed so that I only press start.",
       "acceptanceCriteria": [
-        "Fabric, Quilt, Forge and NeoForge, each behind the same interface",
-        "NeoForge for 1.20.1 uses its separate package",
-        "Java is downloaded only after a yes; in the CLI, with `--allow-java-download`",
-        "A failed install explains why and offers first-boot install",
+        "server.jar installs Fabric, Quilt, Forge or NeoForge on its first start",
+        "It gets its own Java when the server has the wrong version",
+        "A second start does not set anything up again",
         "Tests pass",
         "Typecheck passes"
       ],
@@ -109,13 +108,13 @@
     },
     {
       "id": "US-008",
-      "title": "Write the server zip",
+      "title": "Write one server.jar",
       "description": "As a server owner, I want a zip I can upload and start.",
       "acceptanceCriteria": [
-        "Contains the pack, `server.jar`, start scripts, `eula.txt`, `server.properties` and `SERVER_README.md`",
-        "Pre-installed and first-boot modes both work",
-        "`java -jar server.jar` starts every supported loader",
-        "An existing zip is replaced only after the new one is complete",
+        "The export is one file that holds the pack's own files and a list of mods to download",
+        "It asks nothing about the server's memory, Java or start command",
+        "Replacing it with a newer pack version keeps worlds, changed settings and added mods",
+        "An existing file is replaced only after the new one is complete",
         "Tests pass",
         "Typecheck passes"
       ],
@@ -150,7 +149,7 @@
       ],
       "priority": 10,
       "passes": false,
-      "notes": "Every loader and version started with a small test pack. Real packs started for Fabric 1.21.1, Quilt 1.20.1 (without Raknetify, which crashes), NeoForge 1.21.1, Forge 1.20.1 and Forge 1.12.2. Not yet tried on a real Pterodactyl panel."
+      "notes": "Every loader started on every version from server.jar alone. Five real packs started too; the Quilt one only without Raknetify, which crashes. Not yet tried on a real Pterodactyl panel."
     },
     {
       "id": "US-011",
