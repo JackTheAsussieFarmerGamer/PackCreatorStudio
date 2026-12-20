@@ -5,8 +5,7 @@ import os
 import re
 import threading
 
-from PySide6.QtCore import QObject, QThread, QUrl, Qt, Signal, Slot
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtCore import QObject, QThread, Qt, Signal, Slot
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -14,6 +13,7 @@ from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
     QHBoxLayout,
+    QLabel,
     QLineEdit,
     QMainWindow,
     QMessageBox,
@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QProgressBar,
     QPushButton,
     QScrollArea,
+    QSpinBox,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -28,11 +29,13 @@ from PySide6.QtWidgets import (
 
 from . import APP_NAME, APP_VERSION
 from .builder import PackBuilder
+from .downloader import Downloader
 from .models import LOADERS, VERSIONS, BuildOptions, PackInfo
 from .parsers import PackParseError, inspect
+from .paths import is_protected, open_folder
 from .settings import Settings
-from .theme import app_icon, palette_for, stylesheet
-from .widgets import Card, DropZone, InfoGrid, OptionRow, PathRow, Separator, label, restyle
+from .theme import app_icon, icon_pixmap, palette_for, stylesheet
+from .widgets import Card, DropZone, OptionRow, PathRow, label, restyle
 
 PACK_FILTER = "Modpacks (*.mrpack *.mcpack *.zip);;All files (*)"
 
@@ -56,22 +59,26 @@ OPTION_GROUPS = [
     ("Output", [
         ("extra_files", "Add self-hosting extras",
          "eula.txt, server.properties, start.bat/.sh and INSTALL.md. Leave this off for a "
-         "managed host like Modrinth Servers — it provides those itself."),
+         "managed host like Modrinth Servers, which provides those itself."),
         ("write_report", "Save a build report",
          "Written next to the pack folder, never inside it."),
         ("compress", "Zip the finished pack",
          "Also produce <output>.zip next to the folder."),
         ("warn_overwrite", "Ask before replacing the output folder",
-         "Show a confirmation when the output folder already has files in it."),
+         "Turn this off to rebuild over an earlier pack without being asked each time."),
     ]),
 ]
 
-INFO_KEYS = ["Pack", "Source type", "Minecraft", "Loader", "Indexed mods", "Client-only"]
+SIDEBAR_WIDTH = 188
+WIDE_PAGE = 820  # below this the option columns stack
 
 
 def safe_folder_name(name: str) -> str:
     cleaned = re.sub(r'[<>:"/\\|?*]+', "", name or "").strip(" .")
     cleaned = re.sub(r"\s+", "-", cleaned)
+    # Windows reserves these names in every folder, whatever follows the dot.
+    if re.match(r"(con|prn|aux|nul|com\d|lpt\d)(\.|$)", cleaned, re.IGNORECASE):
+        cleaned = "pack-" + cleaned
     return cleaned or "server-pack"
 
 
@@ -143,7 +150,7 @@ class UploadGuide(QDialog):
         layout.addLayout(buttons)
 
     def _open_folder(self):
-        QDesktopServices.openUrl(QUrl.fromLocalFile(self.output_path))
+        open_folder(self.output_path)
 
 
 class BuildWorker(QObject):
@@ -174,21 +181,21 @@ class MainWindow(QMainWindow):
         self.worker: BuildWorker | None = None
         self.cancel_event: threading.Event | None = None
         self.last_output = ""
+        self.output_edited = False  # True once the user picked the folder themselves
+        self.closing = False
         # Fields the imported pack decided for us. Kept read-only so a stray
         # click cannot turn a NeoForge 1.21.1 pack into a Forge 1.20.2 build.
         self.locked_fields: set[str] = set()
 
         self.setWindowTitle(APP_NAME)
         self.setWindowIcon(app_icon())
-        self.resize(1240, 820)
-        # Wide enough that the build page's three option columns fit without
-        # scrolling sideways: sidebar (228) + margins/spacing (48) + page (848).
-        self.setMinimumSize(1140, 700)
+        self.resize(1120, 800)
+        self.setMinimumSize(760, 520)
         self.setAcceptDrops(True)
 
         self._build_ui()
         self.apply_theme()
-        self.log("Ready. Drop a modpack on the build page to get started.", "muted")
+        self.log("Ready. Drop a modpack above to get started.", "muted")
 
     # ------------------------------------------------------------------
     # layout
@@ -199,18 +206,17 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(root)
 
         layout = QHBoxLayout(root)
-        layout.setContentsMargins(16, 16, 16, 16)
-        layout.setSpacing(16)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
 
         self.pages = QStackedWidget()
         layout.addWidget(self._sidebar(), 0)
         layout.addWidget(self.pages, 1)
 
-        for title, page in (
-            ("Overview", self._home_page()),
-            ("Build", self._build_page()),
-            ("Settings", self._settings_page()),
-            ("About", self._about_page()),
+        for title, page, footer in (
+            ("Build", self._build_page(), self._build_footer()),
+            ("Settings", self._settings_page(), None),
+            ("Help", self._help_page(), None),
         ):
             scroll = QScrollArea()
             scroll.setWidget(page)
@@ -220,32 +226,46 @@ class MainWindow(QMainWindow):
             # pushes the page past its usual width, and silently clipping the
             # right-hand column is worse than showing a scrollbar.
             scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-            index = self.pages.addWidget(scroll)
-            self._nav_button(title, index)
+
+            holder = QWidget()
+            column = QVBoxLayout(holder)
+            column.setContentsMargins(0, 0, 0, 0)
+            column.setSpacing(0)
+            column.addWidget(scroll, 1)
+            if footer is not None:
+                column.addWidget(footer)
+            self._nav_button(title, self.pages.addWidget(holder))
 
         self.nav_layout.addStretch()
         self.nav_layout.addWidget(self.theme_button)
+        self._sync_option_state()
+        self._apply_field_lock()
+        self._arrange_options()
         self.show_page(0)
 
     def _sidebar(self) -> QFrame:
         sidebar = QFrame()
         sidebar.setObjectName("sidebar")
-        sidebar.setFixedWidth(228)
+        sidebar.setFixedWidth(SIDEBAR_WIDTH)
 
         self.nav_layout = QVBoxLayout(sidebar)
-        self.nav_layout.setContentsMargins(14, 20, 14, 16)
-        self.nav_layout.setSpacing(6)
+        self.nav_layout.setContentsMargins(12, 20, 12, 16)
+        self.nav_layout.setSpacing(4)
 
-        title = label(APP_NAME.replace(" Studio", "\nStudio"), "title")
-        title.setAlignment(Qt.AlignLeft)
-        title.setStyleSheet("font-size: 21px;")
-        self.nav_layout.addWidget(title)
-        self.nav_layout.addWidget(label("Client packs → server packs", "hint", wrap=True))
-        self.nav_layout.addSpacing(14)
+        brand = QHBoxLayout()
+        brand.setContentsMargins(6, 0, 0, 0)
+        brand.setSpacing(10)
+        badge = QLabel()
+        pixmap = icon_pixmap(72)
+        pixmap.setDevicePixelRatio(2)
+        badge.setPixmap(pixmap)
+        brand.addWidget(badge)
+        brand.addWidget(label(APP_NAME.replace(" Studio", "\nStudio"), "cardTitle"), 1)
+        self.nav_layout.addLayout(brand)
+        self.nav_layout.addSpacing(18)
 
         self.theme_button = QPushButton()
         self.theme_button.clicked.connect(self.toggle_theme)
-
         return sidebar
 
     def _nav_button(self, title: str, index: int):
@@ -262,6 +282,8 @@ class MainWindow(QMainWindow):
         for button, target in self.nav_buttons:
             button.setProperty("active", target == index)
             restyle(button)
+        if index == 1:
+            self.refresh_cache_label()
 
     # ------------------------------------------------------------------
     # pages
@@ -271,90 +293,17 @@ class MainWindow(QMainWindow):
     def _page(title: str, subtitle: str) -> tuple[QWidget, QVBoxLayout]:
         page = QWidget()
         layout = QVBoxLayout(page)
-        layout.setContentsMargins(22, 20, 22, 24)
+        layout.setContentsMargins(28, 22, 28, 28)
         layout.setSpacing(16)
         layout.addWidget(label(title, "title"))
         if subtitle:
             layout.addWidget(label(subtitle, "subtitle", wrap=True))
         return page, layout
 
-    def _home_page(self) -> QWidget:
-        page, layout = self._page(
-            "Overview",
-            "Take a modpack built for players and turn it into a folder you can upload to a server.",
-        )
-
-        steps = Card("How it works")
-        for number, text in enumerate([
-            "Drop a .mrpack, .zip or pack folder onto the build page.",
-            "The pack index is read: name, Minecraft version and loader fill themselves in.",
-            "Mods listed in the index are downloaded and checksum-verified.",
-            "Client-only mods, resourcepacks and shaderpacks are stripped out.",
-            "You get a server folder with starter scripts, install notes and a build report.",
-        ], 1):
-            steps.body.addWidget(label(f"{number}.  {text}", wrap=True))
-        layout.addWidget(steps)
-
-        grid = QGridLayout()
-        grid.setSpacing(14)
-
-        supported = Card("Supported sources")
-        for text in (
-            "Modrinth  ·  .mrpack",
-            "CurseForge  ·  exported .zip",
-            "Plain archives  ·  .zip / .mcpack",
-            "Folders  ·  an already extracted pack",
-        ):
-            supported.body.addWidget(label(text))
-        grid.addWidget(supported, 0, 0)
-
-        removed = Card("Left out of a server build")
-        for text in (
-            "resourcepacks/  ·  shaderpacks/  ·  saves/",
-            "Mods whose own metadata says client-only",
-            "options.txt, servers.dat and other client state",
-            "logs/, crash-reports/ and editor leftovers",
-        ):
-            removed.body.addWidget(label(text, wrap=True))
-        grid.addWidget(removed, 0, 1)
-
-        hosting = Card("Uploading to a host")
-        hosting.body.addWidget(label(
-            "The output folder holds pack content only — no launch scripts, no eula.txt, no "
-            "reports. Upload its contents to your server and start it.",
-            "hint", wrap=True,
-        ))
-        for text in (
-            "Buy or open your server (Modrinth Servers, Bisect, …)",
-            "Pick the same Minecraft version and loader",
-            "Upload the output folder's contents to the server root",
-            "Start it — mods/ and config/ are already in place",
-        ):
-            hosting.body.addWidget(label("• " + text, wrap=True))
-        grid.addWidget(hosting, 1, 0)
-
-        start = Card("Ready?")
-        start.body.addWidget(label(
-            "Everything happens locally. Downloaded mods are cached, so building the same pack again is quick.",
-            "hint", wrap=True,
-        ))
-        start.body.addStretch()
-        go = QPushButton("Go to the build page")
-        go.setProperty("accent", True)
-        go.clicked.connect(lambda: self.show_page(1))
-        start.body.addWidget(go)
-        grid.addWidget(start, 1, 1)
-
-        grid.setColumnStretch(0, 1)
-        grid.setColumnStretch(1, 1)
-        layout.addLayout(grid)
-        layout.addStretch()
-        return page
-
     def _build_page(self) -> QWidget:
         page, layout = self._page(
             "Build a server pack",
-            "Pick a source, check the detected details, then build.",
+            "Take a modpack built for players and turn it into a folder you can upload to a server.",
         )
 
         self.dropzone = DropZone()
@@ -363,34 +312,31 @@ class MainWindow(QMainWindow):
         self.dropzone.browse_folder.connect(self.pick_pack_folder)
         layout.addWidget(self.dropzone)
 
-        paths = Card("Paths")
-        self.source_row = PathRow("No pack selected", [
-            ("File…", self.pick_pack_file),
-            ("Folder…", self.pick_pack_folder),
-        ])
-        self.source_row.changed.connect(self.load_source)
-        paths.body.addWidget(label("Source pack", "sectionTitle"))
-        paths.body.addWidget(self.source_row)
+        # Filled in and shown when a build ends.
+        self.result_card = Card("Build finished")
+        self.result_title = self.result_card.title
+        self.result_text = label("", wrap=True)
+        self.result_text.setTextFormat(Qt.PlainText)
+        self.result_text.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.result_card.body.addWidget(self.result_text)
+        result_buttons = QHBoxLayout()
+        self.open_button = QPushButton("Open output folder")
+        self.open_button.clicked.connect(self.open_output)
+        guide_button = QPushButton("How to upload it")
+        guide_button.clicked.connect(self.show_upload_guide)
+        result_buttons.addWidget(self.open_button)
+        result_buttons.addWidget(guide_button)
+        result_buttons.addStretch()
+        self.result_card.body.addLayout(result_buttons)
+        self.result_card.setVisible(False)
+        layout.addWidget(self.result_card)
 
-        self.output_row = PathRow("Where the server pack should go", [
-            ("Browse…", self.pick_output_folder),
-        ])
-        if self.settings.output_folder:
-            self.output_row.setText(self.settings.output_folder)
-        paths.body.addWidget(label("Output folder", "sectionTitle"))
-        paths.body.addWidget(self.output_row)
-        layout.addWidget(paths)
-
-        detected = Card("Detected")
-        self.info_grid = InfoGrid(INFO_KEYS)
-        detected.body.addWidget(self.info_grid)
-        detected.body.addWidget(Separator())
-
+        details = Card("Pack details")
         fields = QHBoxLayout()
         fields.setSpacing(14)
 
         self.pack_name_input = QLineEdit()
-        self.pack_name_input.setPlaceholderText("Pack name")
+        self.pack_name_input.setPlaceholderText("Filled in from the pack")
         fields.addLayout(self._field("Pack name", self.pack_name_input), 2)
 
         self.version_combo = QComboBox()
@@ -403,8 +349,7 @@ class MainWindow(QMainWindow):
         self.loader_combo.addItems(LOADERS)
         self.loader_combo.setCurrentText(self.settings.default_loader)
         fields.addLayout(self._field("Loader", self.loader_combo), 1)
-
-        detected.body.addLayout(fields)
+        details.body.addLayout(fields)
 
         lock_row = QHBoxLayout()
         lock_row.setSpacing(10)
@@ -413,159 +358,215 @@ class MainWindow(QMainWindow):
         self.unlock_button = QPushButton("Change anyway")
         self.unlock_button.clicked.connect(self.unlock_fields)
         lock_row.addWidget(self.unlock_button)
-        detected.body.addLayout(lock_row)
+        details.body.addLayout(lock_row)
 
-        self.notes_label = label("", "hint", wrap=True)
-        self.notes_label.setVisible(False)
-        detected.body.addWidget(self.notes_label)
-        layout.addWidget(detected)
+        self.output_row = PathRow("Chosen for you when you load a pack", [
+            ("Browse…", self.pick_output_folder),
+        ])
+        self.output_row.edit.textEdited.connect(self._mark_output_edited)
+        details.body.addLayout(self._field("Output folder", self.output_row))
+        layout.addWidget(details)
 
-        option_grid = QGridLayout()
-        option_grid.setSpacing(14)
+        options_card = Card("Options")
+        self.option_grid = QGridLayout()
+        self.option_grid.setHorizontalSpacing(28)
+        self.option_grid.setVerticalSpacing(20)
+        self.option_groups: list[QWidget] = []
         saved = self.settings.options.to_dict()
-        for column, (group_title, entries) in enumerate(OPTION_GROUPS):
-            card = Card(group_title)
+        for group_title, entries in OPTION_GROUPS:
+            group = QWidget()
+            column = QVBoxLayout(group)
+            column.setContentsMargins(0, 0, 0, 0)
+            column.setSpacing(12)
+            column.addWidget(label(group_title, "fieldTitle"))
             for key, title, description in entries:
                 row = OptionRow(key, title, description, checked=bool(saved.get(key, False)))
                 self.options[key] = row
-                card.body.addWidget(row)
-            card.body.addStretch()
-            option_grid.addWidget(card, 0, column)
-            option_grid.setColumnStretch(column, 1)
-        layout.addLayout(option_grid)
-
+                column.addWidget(row)
+            column.addStretch()
+            self.option_groups.append(group)
+        options_card.body.addLayout(self.option_grid)
+        layout.addWidget(options_card)
         self.options["server_mode"].checkbox.toggled.connect(self._sync_option_state)
 
-        run = Card("Build")
-        controls = QHBoxLayout()
-        controls.setSpacing(10)
-
-        self.build_button = QPushButton("Build server pack")
-        self.build_button.setProperty("accent", True)
-        self.build_button.setCursor(Qt.PointingHandCursor)
-        self.build_button.clicked.connect(self.start_build)
-        controls.addWidget(self.build_button)
-
-        self.cancel_button = QPushButton("Cancel")
-        self.cancel_button.setEnabled(False)
-        self.cancel_button.clicked.connect(self.cancel_build)
-        controls.addWidget(self.cancel_button)
-
-        self.open_button = QPushButton("Open output folder")
-        self.open_button.setEnabled(False)
-        self.open_button.clicked.connect(self.open_output)
-        controls.addWidget(self.open_button)
-
-        guide_button = QPushButton("How to upload")
-        guide_button.clicked.connect(self.show_upload_guide)
-        controls.addWidget(guide_button)
-        controls.addStretch()
-        run.body.addLayout(controls)
-
-        self.progress_bar = QProgressBar()
-        self.progress_bar.setRange(0, 100)
-        self.progress_bar.setValue(0)
-        self.progress_bar.setTextVisible(False)
-        self.progress_bar.setVisible(False)
-        run.body.addWidget(self.progress_bar)
-
-        self.status_label = label("Waiting for a pack.", "hint")
-        run.body.addWidget(self.status_label)
-
+        log_card = Card("Log")
         self.log_view = QPlainTextEdit()
         self.log_view.setObjectName("log")
         self.log_view.setReadOnly(True)
         self.log_view.setMinimumHeight(190)
-        run.body.addWidget(self.log_view)
-        layout.addWidget(run)
-
-        self._sync_option_state()
-        self._apply_field_lock()
+        log_card.body.addWidget(self.log_view)
+        layout.addWidget(log_card)
         return page
+
+    def _build_footer(self) -> QFrame:
+        """Status and the build button, always in reach below the scrolling page."""
+        footer = QFrame()
+        footer.setObjectName("footer")
+        row = QHBoxLayout(footer)
+        row.setContentsMargins(28, 12, 28, 12)
+        row.setSpacing(10)
+
+        status = QVBoxLayout()
+        status.setSpacing(6)
+        self.status_label = label("Choose a pack to begin.", "hint", wrap=True)
+        self.status_label.setTextFormat(Qt.PlainText)
+        status.addWidget(self.status_label)
+        self.progress_bar = QProgressBar()
+        self.progress_bar.setRange(0, 100)
+        self.progress_bar.setTextVisible(False)
+        self.progress_bar.setVisible(False)
+        status.addWidget(self.progress_bar)
+        row.addLayout(status, 1)
+
+        self.cancel_button = QPushButton("Cancel")
+        self.cancel_button.setVisible(False)
+        self.cancel_button.clicked.connect(self.cancel_build)
+        row.addWidget(self.cancel_button)
+
+        self.build_button = QPushButton("Build server pack")
+        self.build_button.setProperty("accent", True)
+        self.build_button.setEnabled(False)
+        self.build_button.clicked.connect(self.start_build)
+        row.addWidget(self.build_button)
+        return footer
+
+    def _arrange_options(self):
+        """Three option columns when there is room, one when there is not."""
+        columns = 3 if self.width() - SIDEBAR_WIDTH >= WIDE_PAGE else 1
+        if self.option_grid.property("columns") == columns:
+            return
+        self.option_grid.setProperty("columns", columns)
+        for index, group in enumerate(self.option_groups):
+            self.option_grid.addWidget(group, index // columns, index % columns)
+            self.option_grid.setColumnStretch(index, 1 if index < columns else 0)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._arrange_options()
 
     @staticmethod
     def _field(caption: str, widget: QWidget) -> QVBoxLayout:
         column = QVBoxLayout()
         column.setSpacing(4)
-        column.addWidget(label(caption.upper(), "sectionTitle"))
+        column.addWidget(label(caption, "fieldTitle"))
         column.addWidget(widget)
         return column
 
     def _settings_page(self) -> QWidget:
-        page, layout = self._page("Settings", "")
+        page, layout = self._page("Settings", "Changes are saved as you make them.")
 
         appearance = Card("Appearance")
         self.dark_check = OptionRow(
-            "dark", "Dark theme", "Switch between the dark and light palette.",
-            checked=self.settings.dark,
+            "dark", "Dark theme", "Easier on the eyes at night.", checked=self.settings.dark,
         )
         self.dark_check.checkbox.toggled.connect(self.set_dark)
         appearance.body.addWidget(self.dark_check)
         layout.addWidget(appearance)
 
-        # Deliberately left roomy: the build options live on the build page for
-        # now, and this is where anything more permanent will go.
-        reserved = Card("")
-        reserved.setMinimumHeight(260)
-        reserved.body.addStretch()
-        placeholder = label("More settings will live here later.", "hint")
-        placeholder.setAlignment(Qt.AlignCenter)
-        reserved.body.addWidget(placeholder)
-        reserved.body.addStretch()
-        layout.addWidget(reserved)
+        folders = Card("Where packs go")
+        self.default_output_row = PathRow("Next to the pack you load", [
+            ("Browse…", self.pick_default_output),
+            ("Reset", lambda: self.set_default_output("")),
+        ])
+        self.default_output_row.setText(self.settings.output_folder)
+        self.default_output_row.changed.connect(self.set_default_output)
+        folders.body.addLayout(self._field("Default location", self.default_output_row))
+        folders.body.addWidget(label(
+            "Each pack gets its own subfolder here. Leave it empty to build next to the pack file.",
+            "hint", wrap=True,
+        ))
+        layout.addWidget(folders)
+
+        downloads = Card("Downloads")
+        self.workers_spin = QSpinBox()
+        self.workers_spin.setRange(1, 16)
+        self.workers_spin.setValue(self.settings.download_workers)
+        self.workers_spin.setFixedWidth(90)
+        self.workers_spin.valueChanged.connect(self.set_workers)
+        downloads.body.addLayout(self._field("Mods to download at once", self.workers_spin))
+
+        cache_row = QHBoxLayout()
+        self.cache_label = label("", "hint", wrap=True)
+        self.cache_label.setTextFormat(Qt.PlainText)
+        cache_row.addWidget(self.cache_label, 1)
+        self.clear_cache_button = QPushButton("Delete cached mods")
+        self.clear_cache_button.clicked.connect(self.clear_cache)
+        cache_row.addWidget(self.clear_cache_button)
+        downloads.body.addLayout(cache_row)
+        layout.addWidget(downloads)
 
         layout.addStretch()
         return page
 
-    def _about_page(self) -> QWidget:
-        page, layout = self._page("About", "")
+    def _help_page(self) -> QWidget:
+        page, layout = self._page("Help", f"{APP_NAME} {APP_VERSION}")
 
-        card = Card(APP_NAME)
-        card.body.addWidget(label(f"Version {APP_VERSION}", "value"))
-        card.body.addWidget(label(
-            "Reads Modrinth, CurseForge and plain archive modpacks, resolves what a dedicated "
-            "server actually needs, and writes it out as a ready-to-upload folder.",
-            wrap=True,
-        ))
-        card.body.addWidget(Separator())
-        card.body.addWidget(label(
-            "Mods are downloaded straight from the hosts listed in the pack index. "
-            "Nothing is uploaded anywhere, and no account or API key is needed for Modrinth packs.",
-            "hint", wrap=True,
-        ))
-        layout.addWidget(card)
-
-        credit = Card("Made by an AI")
-        credit.body.addWidget(label(
-            "This app was written by an AI — Claude, working in VS Code — from a description of "
-            "what it should do. A human decided what to build and tested it; the AI wrote the code.",
-            wrap=True,
-        ))
-        credit.body.addWidget(label(
-            "So: thanks to the AI for doing something genuinely useful. Not every day a chatbot "
-            "saves you an afternoon of hand-sorting mod jars.",
-            wrap=True,
-        ))
-        credit.body.addWidget(Separator())
-        credit.body.addWidget(label(
-            "The source will be open — free to read, change and share. If you learn something "
-            "from it or improve it, that is the whole point.",
-            "hint", wrap=True,
-        ))
-        layout.addWidget(credit)
-
-        limits = Card("Known limits")
-        for text in (
-            "CurseForge packs reference mods by numeric id. Those links need a CurseForge API key, "
-            "so they are listed in a missing-mods file next to your pack for you to grab by hand.",
-            "The loader itself (NeoForge, Fabric, Paper…) is not installed for you. Your host "
-            "normally handles that when you pick the loader and version.",
-            "Client-only detection reads mod metadata. A mod that does not declare its side is kept.",
+        for title, lines in (
+            ("How a build works", (
+                "Load a Modrinth .mrpack, a CurseForge .zip, any other pack archive, or a folder.",
+                "The name, Minecraft version and loader fill themselves in when the pack states them.",
+                "Mods the pack links to are downloaded and checked against the pack's checksums.",
+                "Client-only mods, resource packs, shaders, saves and logs are left out.",
+                "The finished pack replaces the output folder only once the whole build has worked.",
+            )),
+            ("What it cannot do", (
+                "CurseForge packs list mods by number, and fetching those needs a CurseForge API key. "
+                "They are listed in a missing-mods file next to your pack so you can add them by hand.",
+                "It does not install the loader (NeoForge, Fabric, Paper). Your host normally does "
+                "that when you pick the loader and version.",
+                "A mod that does not say whether it is client-only is kept.",
+            )),
+            ("About", (
+                "Created by JackTheAussieFarmerGamer, with AI tools used as a programming assistant.",
+                "Free for the community: use it, change it, improve it and share it.",
+                "Nothing you load is uploaded anywhere.",
+            )),
         ):
-            limits.body.addWidget(label("• " + text, "hint", wrap=True))
-        layout.addWidget(limits)
+            card = Card(title)
+            for line in lines:
+                card.body.addWidget(label(line, wrap=True))
+            if title == "How a build works":
+                row = QHBoxLayout()
+                guide = QPushButton("How to upload a pack")
+                guide.clicked.connect(self.show_upload_guide)
+                row.addWidget(guide)
+                row.addStretch()
+                card.body.addLayout(row)
+            layout.addWidget(card)
         layout.addStretch()
         return page
+
+    # ------------------------------------------------------------------
+    # settings
+    # ------------------------------------------------------------------
+
+    def set_default_output(self, path: str):
+        path = path.strip()
+        self.default_output_row.setText(path)
+        if path != self.settings.output_folder:
+            self.settings.output_folder = path
+            self.settings.save()
+            if self.info is not None and not self.output_edited:
+                self.output_row.setText(self._suggest_output(self.info))
+
+    def pick_default_output(self):
+        path = QFileDialog.getExistingDirectory(self, "Choose a default location", self.settings.output_folder)
+        if path:
+            self.set_default_output(os.path.normpath(path))
+
+    def set_workers(self, value: int):
+        self.settings.download_workers = value
+        self.settings.save()
+
+    def refresh_cache_label(self):
+        size = Downloader(self.settings.cache_dir).cache_size()
+        self.cache_label.setText(f"{human_size(size)} of downloaded mods kept in {self.settings.cache_dir}")
+        self.clear_cache_button.setEnabled(size > 0 and self.thread is None)
+
+    def clear_cache(self):
+        if self.thread is None:
+            Downloader(self.settings.cache_dir).clear_cache()
+        self.refresh_cache_label()
 
     # ------------------------------------------------------------------
     # theme
@@ -613,76 +614,89 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------
 
     def dragEnterEvent(self, event):
-        if event.mimeData().hasUrls():
+        if self.thread is None and event.mimeData().hasUrls():
             event.acceptProposedAction()
 
     def dropEvent(self, event):
         for url in event.mimeData().urls():
             path = url.toLocalFile()
             if path:
-                self.show_page(1)
+                self.show_page(0)
                 self.load_source(path)
                 break
         event.acceptProposedAction()
 
     def pick_pack_file(self):
-        start = os.path.dirname(self.source_row.text()) or self.settings.output_folder or ""
+        start = os.path.dirname(self.info.source_path) if self.info else ""
         path, _ = QFileDialog.getOpenFileName(self, "Choose a modpack", start, PACK_FILTER)
         if path:
             self.load_source(path)
 
     def pick_pack_folder(self):
-        path = QFileDialog.getExistingDirectory(self, "Choose a pack folder", self.source_row.text())
+        path = QFileDialog.getExistingDirectory(self, "Choose a pack folder", "")
         if path:
             self.load_source(path)
 
     def pick_output_folder(self):
         path = QFileDialog.getExistingDirectory(self, "Choose an output folder", self.output_row.text())
         if path:
-            self.output_row.setText(path)
+            self._mark_output_edited()
+            self.output_row.setText(self._output_for(os.path.normpath(path)))
 
     def load_source(self, path: str):
         path = (path or "").strip().strip('"')
-        if not path:
+        if not path or self.thread is not None:
             return
-        if self.source_row.text() != path:
-            self.source_row.setText(path)
 
         try:
             info = inspect(path)
-        except PackParseError as exc:
+        except (PackParseError, OSError) as exc:
+            message = str(exc) if isinstance(exc, PackParseError) else f"Could not read that pack: {exc}"
             self.info = None
-            self.info_grid.clear()
-            self.notes_label.setVisible(False)
+            self.dropzone.reset()
+            self.build_button.setEnabled(False)
             self.locked_fields.clear()
             self._apply_field_lock()
-            self.set_status(str(exc), "error")
-            self.log(str(exc), "error")
-            return
-        except OSError as exc:
-            self.info = None
-            self.locked_fields.clear()
-            self._apply_field_lock()
-            self.set_status(f"Could not read that pack: {exc}", "error")
-            self.log(f"Could not read that pack: {exc}", "error")
+            self.set_status(message, "error")
+            self.log(message, "error")
             return
 
         self.info = info
         self._apply_info(info)
 
-    def _apply_info(self, info: PackInfo):
-        self.info_grid.set("Pack", info.name)
-        self.info_grid.set("Source type", info.kind_label)
-        self.info_grid.set("Minecraft", info.minecraft_version or "not stated")
-        loader_text = info.loader or "not stated"
-        if info.loader and info.loader_version:
-            loader_text = f"{info.loader} {info.loader_version}"
-        self.info_grid.set("Loader", loader_text)
+    def _mark_output_edited(self, _text: str = ""):
+        self.output_edited = True
 
+    def _suggest_output(self, info: PackInfo) -> str:
+        source = os.path.abspath(info.source_path)
+        base = self.settings.output_folder or os.path.dirname(source)
+        return os.path.join(base, safe_folder_name(info.name) + "-server")
+
+    def _output_for(self, chosen: str) -> str:
+        """Picking "Downloads" means "put it in Downloads", not "replace Downloads"."""
+        try:
+            in_use = is_protected(chosen) or bool(os.listdir(chosen))
+        except OSError:
+            in_use = True
+        if not in_use or chosen in self.settings.built_outputs:
+            return chosen
+        return os.path.join(chosen, safe_folder_name(self.info.name if self.info else "") + "-server")
+
+    def _apply_info(self, info: PackInfo):
+        facts = [info.kind_label]
+        if info.minecraft_version:
+            facts.append(f"Minecraft {info.minecraft_version}")
+        if info.loader:
+            facts.append(f"{info.loader} {info.loader_version}".rstrip())
         indexed = len(info.files) + len(info.unresolved)
-        self.info_grid.set("Indexed mods", str(indexed) if indexed else "none")
-        client_only = info.client_only_count
-        self.info_grid.set("Client-only", str(client_only) if client_only else "0")
+        if indexed:
+            mods = f"{indexed} linked files"
+            if info.client_only_count:
+                mods += f", {info.client_only_count} client-only"
+            facts.append(mods)
+        self.dropzone.show_pack(info.name, "  ·  ".join(facts))
+        self.result_card.setVisible(False)
+        self.build_button.setEnabled(True)
 
         self.pack_name_input.setText(info.name)
         if info.minecraft_version:
@@ -690,17 +704,11 @@ class MainWindow(QMainWindow):
         if info.loader in LOADERS:
             self.loader_combo.setCurrentText(info.loader)
 
-        if not self.output_row.text():
-            base = os.path.dirname(os.path.abspath(info.source_path))
-            self.output_row.setText(os.path.join(base, safe_folder_name(info.name) + "-server"))
+        if not self.output_edited or not self.output_row.text():
+            self.output_edited = False
+            self.output_row.setText(self._suggest_output(info))
 
         self._lock_detected_fields(info)
-
-        if info.notes:
-            self.notes_label.setText("  ·  ".join(info.notes))
-            self.notes_label.setVisible(True)
-        else:
-            self.notes_label.setVisible(False)
 
         self.log(f"Loaded {info.kind_label}: {info.name}", "ok")
         for note in info.notes:
@@ -808,11 +816,16 @@ class MainWindow(QMainWindow):
         confirmed = False
 
         if os.path.isdir(output) and os.listdir(output):
-            if options.warn_overwrite:
+            # Only skip the question for a folder this app built, and never when
+            # a world has been created in it since.
+            has_world = os.path.exists(os.path.join(output, "world", "level.dat"))
+            ours = output in self.settings.built_outputs
+            if options.warn_overwrite or has_world or not ours:
+                detail = "It contains a world. " if has_world else ""
                 reply = QMessageBox.question(
                     self,
                     "Replace the output folder?",
-                    f"{output}\n\nalready has files in it. Everything in it will be deleted "
+                    f"{output}\n\nalready has files in it. {detail}Everything in it will be deleted "
                     "and replaced by the new server pack.\n\nCarry on?",
                     QMessageBox.Yes | QMessageBox.No,
                     QMessageBox.No,
@@ -823,7 +836,6 @@ class MainWindow(QMainWindow):
             confirmed = True
 
         self.settings.options = options
-        self.settings.output_folder = self.settings.output_folder or os.path.dirname(output)
         self.settings.save()
 
         self.log_view.clear()
@@ -848,7 +860,9 @@ class MainWindow(QMainWindow):
         self.worker.moveToThread(self.thread)
         self.thread.started.connect(self.worker.run)
         self.worker.progress.connect(self.on_progress)
-        self.worker.logged.connect(lambda level, message: self.log(message, level))
+        # A bound slot, not a lambda: a lambda would run on the worker thread and
+        # touch the log widget from there.
+        self.worker.logged.connect(self.on_logged)
         self.worker.done.connect(self.on_build_finished)
         self.thread.start()
 
@@ -885,10 +899,10 @@ class MainWindow(QMainWindow):
         return reply == QMessageBox.Yes
 
     def _set_busy(self, busy: bool):
-        self.build_button.setEnabled(not busy)
+        self.build_button.setEnabled(not busy and self.info is not None)
         self.build_button.setText("Building…" if busy else "Build server pack")
         self.cancel_button.setEnabled(busy)
-        self.source_row.setEnabled(not busy)
+        self.cancel_button.setVisible(busy)
         self.output_row.setEnabled(not busy)
         self.dropzone.setEnabled(not busy)
         self.pack_name_input.setEnabled(not busy)
@@ -900,6 +914,11 @@ class MainWindow(QMainWindow):
         self.progress_bar.setVisible(busy)
         if busy:
             self.progress_bar.setValue(0)
+            self.result_card.setVisible(False)
+
+    @Slot(str, str)
+    def on_logged(self, level: str, message: str):
+        self.log(message, level)
 
     @Slot(int, str)
     def on_progress(self, value: int, text: str):
@@ -917,58 +936,54 @@ class MainWindow(QMainWindow):
         self.cancel_event = None
 
         self._set_busy(False)
-        self.progress_bar.setVisible(True)
-        self.progress_bar.setValue(100 if result.ok else self.progress_bar.value())
-
+        if self.closing:
+            return
         self.last_output = result.output_path
-        self.open_button.setEnabled(os.path.isdir(result.output_path))
 
         if result.cancelled:
-            self.set_status("Build cancelled.", "warn")
+            self.set_status("Build cancelled. Nothing was changed.", "warn")
             return
 
-        level = "ok" if result.ok else "error"
-        self.log(result.message, level)
-        self.set_status(result.message, level if result.ok else "warn")
+        published = result.published
+        if published:
+            outputs = [p for p in self.settings.built_outputs if p != result.output_path]
+            self.settings.built_outputs = (outputs + [result.output_path])[-50:]
+            self.settings.save()
 
-        summary = [
-            result.message,
-            "",
-            "Upload the contents of that folder to your server.",
-            "",
-            f"Copied from the pack: {result.copied}",
-            f"Downloaded: {result.downloaded}  (cached: {result.from_cache})",
-            f"Client-only items left out: {result.skipped_client}",
-            f"Duplicates removed: {result.removed_duplicates}",
-        ]
+        self.log(result.message, "ok" if result.ok else "error")
+        self.set_status(
+            "Server pack ready." if result.ok else
+            "Built, but some files are missing." if published else "Build failed.",
+            "ok" if result.ok else "warn" if published else "error",
+        )
+
+        lines = [result.message]
+        if published:
+            lines += [
+                "",
+                f"{result.copied} files copied from the pack, {result.downloaded} mods downloaded, "
+                f"{result.from_cache} reused from earlier builds.",
+                f"{result.skipped_client} client-only files and {result.removed_duplicates} duplicate mods left out.",
+            ]
         if result.archive_path:
-            summary.append(f"Archive: {result.archive_path}")
+            lines.append(f"Zip: {result.archive_path}")
         if result.report_path:
-            summary.append(f"Report: {os.path.basename(result.report_path)} (beside the folder)")
+            lines.append(f"Report: {result.report_path}")
         if result.unresolved:
-            summary.append(
-                f"Needs manual download: {result.unresolved}  "
-                f"(see {os.path.basename(result.missing_path) or 'the missing-mods list'})"
-            )
-        if result.failures:
+            lines.append(f"{result.unresolved} mods need downloading by hand. They are listed in {result.missing_path}")
+        if published and result.failures:
             shown = result.failures[:6]
-            summary += ["", "Problems:"] + [f"• {f}" for f in shown]
+            lines += ["", "Problems:"] + shown
             if len(result.failures) > len(shown):
-                summary.append(f"• …and {len(result.failures) - len(shown)} more (see the build report)")
+                lines.append(f"and {len(result.failures) - len(shown)} more, listed in the log")
 
-        box = QMessageBox(self)
-        box.setWindowTitle("Build finished" if result.ok else "Build finished with problems")
-        box.setIcon(QMessageBox.Information if result.ok else QMessageBox.Warning)
-        box.setText("\n".join(summary))
-        guide_button = box.addButton("How to upload", QMessageBox.HelpRole)
-        open_button = box.addButton("Open folder", QMessageBox.AcceptRole)
-        box.addButton("Close", QMessageBox.RejectRole)
-        box.exec()
-
-        if box.clickedButton() is open_button:
-            self.open_output()
-        elif box.clickedButton() is guide_button:
-            self.show_upload_guide()
+        self.result_title.setText(
+            "Server pack ready" if result.ok else "Built with problems" if published else "Build failed"
+        )
+        self.result_text.setText("\n".join(lines))
+        self.open_button.setVisible(published)
+        self.result_card.setVisible(True)
+        self.pages.currentWidget().findChild(QScrollArea).verticalScrollBar().setValue(0)
 
     def cancel_build(self):
         if self.cancel_event is not None:
@@ -979,7 +994,7 @@ class MainWindow(QMainWindow):
     def open_output(self):
         path = self.last_output or self.output_row.text()
         if path and os.path.isdir(path):
-            QDesktopServices.openUrl(QUrl.fromLocalFile(path))
+            open_folder(path)
 
     def show_upload_guide(self):
         UploadGuide(
@@ -1005,6 +1020,7 @@ class MainWindow(QMainWindow):
                 self.cancel_event.set()
             self.thread.quit()
             self.thread.wait(8000)
+            self.closing = True
 
         self.settings.options = self.current_options()
         self.settings.save()

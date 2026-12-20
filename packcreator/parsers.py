@@ -9,6 +9,7 @@ Supported sources:
 
 import json
 import os
+import shutil
 import zipfile
 
 from .models import (
@@ -93,7 +94,7 @@ def safe_extract(archive: zipfile.ZipFile, destination: str, members=None) -> in
             continue
         os.makedirs(os.path.dirname(target), exist_ok=True)
         with archive.open(info) as source, open(target, "wb") as handle:
-            handle.write(source.read())
+            shutil.copyfileobj(source, handle)
         extracted += 1
 
     return extracted
@@ -118,6 +119,8 @@ def archive_root(names) -> str:
         return ""
 
     only = tops.pop()
+    if only.lower() in PACK_MARKER_DIRS:
+        return ""  # a pack that is nothing but mods/ has no wrapper to strip
     # A single top-level entry is only a wrapper if it is a directory. Explicit
     # directory entries end in "/", so a bare match means it is a file.
     if any(normalise(n) == only and not n.endswith("/") for n in names):
@@ -243,7 +246,7 @@ def parse_curseforge_manifest(data: dict, source_path: str) -> PackInfo:
     if info.unresolved:
         info.notes.append(
             f"CurseForge lists {len(info.unresolved)} mods by id only. They cannot be "
-            "downloaded without a CurseForge API key, so they are written to MISSING_MODS.md."
+            "downloaded without a CurseForge API key, so they are listed in a missing-mods file."
         )
 
     return info

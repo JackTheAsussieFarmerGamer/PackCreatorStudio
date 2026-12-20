@@ -8,6 +8,10 @@ The build runs in five passes:
   4. clean      drop client-only jars and duplicate mods
   5. finish     write starter files, notes, a report, and optionally a zip
 
+Passes 2-4 work in a temporary folder beside the output. It only takes the place
+of the old output once everything succeeded, so a cancelled or failed build
+leaves the previous pack exactly as it was.
+
 None of this touches Qt, so it can run on a worker thread or under pytest.
 """
 
@@ -23,7 +27,8 @@ from datetime import datetime, timezone
 from .downloader import Downloader
 from .models import BuildOptions, BuildResult, PackInfo
 from .modmeta import CLIENT, inspect_jar
-from .parsers import MODRINTH_INDEX, CURSEFORGE_MANIFEST, normalise, safe_extract
+from .parsers import CURSEFORGE_MANIFEST, MODRINTH_INDEX, PACK_MARKER_DIRS, normalise, safe_extract
+from .paths import contains, is_protected
 
 # Junk that should never end up in a build, client or server.
 JUNK_DIRS = {"logs", "crash-reports", ".mixin.out", ".fabric", "__macosx", ".git", ".idea"}
@@ -60,9 +65,22 @@ class BuildCancelled(Exception):
 
 
 def _version_key(text: str):
-    """Sort key that treats digit runs as numbers, so 1.10 > 1.9."""
-    return [int(part) if part.isdigit() else part.lower()
+    """Sort key that treats digit runs as numbers, so 1.10 > 1.9.
+
+    Each part is tagged with its type: "1.0" and "v1.0" line a number up against
+    a word, and Python refuses to compare those directly.
+    """
+    return [(1, int(part), "") if part.isdecimal() else (0, 0, part.lower())
             for part in re.split(r"(\d+)", text or "") if part]
+
+
+def _one_line(text: str) -> str:
+    """Flatten text that came from a pack before it goes into a script.
+
+    Pack names are untrusted: a line break in one would otherwise end the
+    comment in start.sh and run whatever follows it.
+    """
+    return " ".join("".join(c if c.isprintable() else " " for c in str(text or "")).split())
 
 
 def _sha1(path: str) -> str:
@@ -100,9 +118,9 @@ class PackBuilder:
         self.info = info
         self.output_path = os.path.abspath(output_path)
         self.options = options
-        self.pack_name = pack_name or info.name or "MyPack"
-        self.minecraft_version = minecraft_version or info.minecraft_version or "unknown"
-        self.loader = loader or info.loader or "unknown"
+        self.pack_name = _one_line(pack_name or info.name) or "MyPack"
+        self.minecraft_version = _one_line(minecraft_version or info.minecraft_version) or "unknown"
+        self.loader = _one_line(loader or info.loader) or "unknown"
         self.cache_dir = cache_dir
         self.workers = workers
         self.overwrite_confirmed = overwrite_confirmed
@@ -110,6 +128,9 @@ class PackBuilder:
         self._on_progress = on_progress
         self._on_log = on_log
         self._override_names: set[str] = set()
+        self._workspace = ""
+        # Where files are written; becomes output_path once the build is published.
+        self.work_path = self.output_path
         self.result = BuildResult(output_path=self.output_path)
 
     # -- plumbing ----------------------------------------------------------
@@ -208,7 +229,7 @@ class PackBuilder:
             if len(entries) != 1:
                 return current
             only = os.path.join(current, entries[0])
-            if not os.path.isdir(only):
+            if not os.path.isdir(only) or entries[0].lower() in PACK_MARKER_DIRS:
                 return current
             current = only
         return current
@@ -255,6 +276,11 @@ class PackBuilder:
 
                 for name in files:
                     rel = f"{rel_dir}/{name}" if rel_dir else name
+                    # "Mods/" and "mods/" are one folder on Windows but two on
+                    # Linux, where the server only reads the lowercase one.
+                    head, slash, rest = rel.partition("/")
+                    if slash and head.lower() in PACK_MARKER_DIRS:
+                        rel = f"{head.lower()}/{rest}"
                     plan.append((os.path.join(current, name), rel))
 
         total = max(1, len(plan))
@@ -267,8 +293,8 @@ class PackBuilder:
                 if reason in ("client-only folder", "client-only file"):
                     self.result.skipped_client += 1
                 continue
-            target = os.path.join(self.output_path, rel.replace("/", os.sep))
-            os.makedirs(os.path.dirname(target) or self.output_path, exist_ok=True)
+            target = os.path.join(self.work_path, rel.replace("/", os.sep))
+            os.makedirs(os.path.dirname(target), exist_ok=True)
             try:
                 shutil.copy2(source, target)
                 self.result.copied += 1
@@ -312,7 +338,7 @@ class PackBuilder:
         def report(done: int, total: int, outcome) -> None:
             self.progress("download", done / total, f"Downloading {done}/{total} mods")
 
-        outcomes = downloader.fetch_all(wanted, self.output_path, report)
+        outcomes = downloader.fetch_all(wanted, self.work_path, report)
         self._check_cancel()
 
         for outcome in outcomes:
@@ -330,7 +356,7 @@ class PackBuilder:
     # -- 4. cleaning -------------------------------------------------------
 
     def _mods_dir(self) -> str:
-        return os.path.join(self.output_path, "mods")
+        return os.path.join(self.work_path, "mods")
 
     def _strip_client_mods(self) -> None:
         mods = self._mods_dir()
@@ -383,7 +409,11 @@ class PackBuilder:
                 continue
 
             if digest in by_hash:
-                os.remove(full)
+                try:
+                    os.remove(full)
+                except OSError as exc:
+                    self.warn(f"Could not remove duplicate {name}: {exc}")
+                    continue
                 removed += 1
                 self.log(f"Removed duplicate file {name} (identical to {by_hash[digest]})", "muted")
                 continue
@@ -419,7 +449,7 @@ class PackBuilder:
 
     def _write(self, name: str, text: str, newline: str = "\n") -> None:
         try:
-            with open(os.path.join(self.output_path, name), "w", encoding="utf-8", newline=newline) as handle:
+            with open(os.path.join(self.work_path, name), "w", encoding="utf-8", newline=newline) as handle:
                 handle.write(text)
         except OSError as exc:
             self.fail(f"Could not write {name}: {exc}")
@@ -440,7 +470,7 @@ class PackBuilder:
             return ""
 
     def _starter_files(self) -> None:
-        eula = os.path.join(self.output_path, "eula.txt")
+        eula = os.path.join(self.work_path, "eula.txt")
         if not os.path.exists(eula):
             self._write("eula.txt", (
                 "# Set this to true once you have read and accepted the Minecraft EULA:\n"
@@ -448,7 +478,7 @@ class PackBuilder:
                 "eula=false\n"
             ))
 
-        properties = os.path.join(self.output_path, "server.properties")
+        properties = os.path.join(self.work_path, "server.properties")
         if not os.path.exists(properties):
             self._write("server.properties", (
                 f"# Generated by Pack Creator Studio for {self.pack_name}\n"
@@ -470,7 +500,12 @@ class PackBuilder:
             f"REM {self.pack_name} - {self.loader} {self.minecraft_version}\r\n"
             "REM Adjust -Xmx to the amount of RAM you want to give the server.\r\n"
             f"REM {jar_hint}\r\n"
-            "java -Xms2G -Xmx6G -jar server.jar nogui\r\n"
+            'cd /d "%~dp0"\r\n'
+            "if exist run.bat (\r\n"
+            "    call run.bat nogui\r\n"
+            ") else (\r\n"
+            "    java -Xms2G -Xmx6G -jar server.jar nogui\r\n"
+            ")\r\n"
             "pause\r\n"
         ), newline="")
         self._write("start.sh", (
@@ -478,10 +513,14 @@ class PackBuilder:
             f"# {self.pack_name} - {self.loader} {self.minecraft_version}\n"
             "# Adjust -Xmx to the amount of RAM you want to give the server.\n"
             f"# {jar_hint}\n"
-            "java -Xms2G -Xmx6G -jar server.jar nogui\n"
+            'cd "$(dirname "$0")" || exit 1\n'
+            "if [ -f run.sh ]; then\n"
+            "    exec bash run.sh nogui\n"
+            "fi\n"
+            "exec java -Xms2G -Xmx6G -jar server.jar nogui\n"
         ))
 
-        script = os.path.join(self.output_path, "start.sh")
+        script = os.path.join(self.work_path, "start.sh")
         try:
             os.chmod(script, 0o755)
         except OSError:
@@ -492,7 +531,7 @@ class PackBuilder:
         if loader in ("neoforge", "forge"):
             return (
                 f"Run the {self.loader} {self.loader_version_hint()} installer with --installServer first, "
-                "then launch the run script it creates instead of server.jar."
+                "then start this script; it uses the run script the installer creates."
             )
         if loader == "fabric":
             return "Download the Fabric server launcher jar and rename it to server.jar."
@@ -503,7 +542,7 @@ class PackBuilder:
         return "Place the server jar for your loader next to this script as server.jar."
 
     def loader_version_hint(self) -> str:
-        return self.info.loader_version or "(latest)"
+        return _one_line(self.info.loader_version) or "(latest)"
 
     def _install_notes(self) -> None:
         lines = [
@@ -617,61 +656,64 @@ class PackBuilder:
 
     # -- entry point -------------------------------------------------------
 
-    def _protected_paths(self) -> set[str]:
-        """Folders we refuse to wipe, however the user spells them."""
-        home = os.path.expanduser("~")
-        names = ("", "Desktop", "Downloads", "Documents", "Pictures", "Music", "Videos", "OneDrive")
-        paths = {os.path.normcase(os.path.abspath(os.path.join(home, n))) for n in names}
-        drive = os.path.splitdrive(self.output_path)[0]
-        if drive:
-            paths.add(os.path.normcase(drive + os.sep))
-        for variable in ("SystemRoot", "ProgramFiles", "ProgramFiles(x86)", "PUBLIC"):
-            value = os.environ.get(variable)
-            if value:
-                paths.add(os.path.normcase(os.path.abspath(value)))
-        return paths
-
-    def _looks_like_our_output(self, path: str) -> bool:
-        """Does this folder look like a pack we previously built into?
-
-        Nothing is stamped into the output any more - it has to stay clean
-        enough to upload straight to a host - so this goes on pack shape.
-        """
-        markers = ("mods", "config", "INSTALL.md", "defaultconfigs")
-        return any(os.path.exists(os.path.join(path, marker)) for marker in markers)
-
     def _prepare_output(self) -> None:
-        source = os.path.abspath(self.info.source_path)
+        """Check the output folder is safe to replace. Deletes nothing."""
         output = self.output_path
+        source = self.info.source_path
 
-        if os.path.normcase(output) in self._protected_paths():
+        if is_protected(output):
             raise ValueError(
                 f"Refusing to build into '{output}'. Choose a dedicated subfolder such as "
                 f"'{os.path.join(output, 'server-pack')}'."
             )
+        if contains(output, source):
+            raise ValueError(
+                "Your source pack is inside the output folder, so building there would delete it. "
+                f"Pick a subfolder such as '{os.path.join(output, 'server-pack')}'."
+            )
+        if os.path.isdir(source) and contains(source, output):
+            raise ValueError(
+                "The output folder is inside the source pack folder. Pick a different output folder."
+            )
+        if os.path.isfile(output):
+            raise ValueError(f"'{output}' is a file, not a folder. Pick a different output folder.")
+        if os.path.isdir(output) and os.listdir(output) and not self.overwrite_confirmed:
+            raise ValueError(
+                f"'{output}' already has files in it. Pick an empty folder, or confirm the overwrite."
+            )
 
-        if os.path.isdir(source):
+        if os.path.islink(output):  # replace what the link points at, not the link
+            self.output_path = self.result.output_path = output = os.path.realpath(output)
+        parent = os.path.dirname(output)
+        os.makedirs(parent, exist_ok=True)
+        # Same parent folder, so publishing is a rename rather than a copy.
+        self._workspace = tempfile.mkdtemp(prefix=".pcs-build-", dir=parent)
+        self.work_path = os.path.join(self._workspace, "new")
+        os.makedirs(self.work_path)
+
+    def _publish(self) -> None:
+        """Swap the finished build into place."""
+        old = os.path.join(self._workspace, "old")
+        had_old = os.path.isdir(self.output_path)
+        if had_old:
             try:
-                if os.path.commonpath([source, output]) == source:
-                    raise ValueError(
-                        "The output folder is inside the source pack folder. Pick a different output folder."
-                    )
-            except ValueError as exc:
-                # commonpath() also raises for paths on different drives, which is fine.
-                if "output folder is inside" in str(exc):
-                    raise
-
-        if os.path.isdir(output) and os.listdir(output):
-            if not (self.overwrite_confirmed or self._looks_like_our_output(output)):
-                raise ValueError(
-                    f"'{output}' already has files in it and was not built by Pack Creator Studio. "
-                    "Pick an empty folder, or confirm the overwrite."
-                )
-            shutil.rmtree(output)
-        elif os.path.isfile(output):
-            os.remove(output)
-
-        os.makedirs(output, exist_ok=True)
+                os.replace(self.output_path, old)
+            except OSError as exc:
+                raise OSError(
+                    f"The old output folder could not be replaced. Close anything using it and try again ({exc})."
+                ) from exc
+        try:
+            os.replace(self.work_path, self.output_path)
+        except OSError:
+            if had_old:
+                try:
+                    os.replace(old, self.output_path)
+                except OSError as exc:
+                    self._workspace = ""  # keep it: it now holds the only copy
+                    raise OSError(f"Could not put the old pack back. It is safe in '{old}' ({exc}).") from exc
+            raise
+        self.work_path = self.output_path
+        self.result.published = True
 
     def run(self) -> BuildResult:
         staging = ""
@@ -698,6 +740,9 @@ class PackBuilder:
                 if self.options.server_mode:
                     self._starter_files()
                 self._install_notes()
+            self._check_cancel()
+            self._publish()
+
             self._missing_mods()
             if self.options.write_report:
                 self._report()
@@ -729,7 +774,8 @@ class PackBuilder:
             self.result.message = f"Build failed: {exc}"
             self.fail(str(exc))
         finally:
-            if staging:
-                shutil.rmtree(staging, ignore_errors=True)
+            for leftover in (staging, self._workspace):
+                if leftover:
+                    shutil.rmtree(leftover, ignore_errors=True)
 
         return self.result

@@ -3,7 +3,12 @@
 Run with:  python main.py
 """
 
+import os
 import sys
+
+if "--smoke-test" in sys.argv:
+    # Build the window without a display and exit; used to check packaged builds.
+    os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
@@ -24,10 +29,15 @@ def main() -> int:
     app.setApplicationDisplayName(APP_NAME)
     app.setOrganizationName("PackCreatorStudio")
     app.setWindowIcon(app_icon())
-    app.setFont(QFont("Segoe UI", 10))
+    app.setDesktopFileName("pack-creator-studio")  # ties the window to its icon on Wayland
+    if sys.platform == "win32":
+        app.setFont(QFont("Segoe UI", 10))  # elsewhere the system font is already right
 
     window = MainWindow()
     window.show()
+    if "--smoke-test" in sys.argv:
+        app.processEvents()
+        return 0
     return app.exec()
 
 

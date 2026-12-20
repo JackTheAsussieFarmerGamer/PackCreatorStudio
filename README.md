@@ -22,37 +22,45 @@ The goal of Pack Creator Studio is to create a useful free tool for the Minecraf
 
 # Download / Use
 
-Most users do **not** need Python installed.
+You do **not** need Python installed. Get the file for your system from the
+[Releases page](https://github.com/JackTheAsussieFarmerGamer/PackCreatorStudio/releases):
 
-Download and run:
+| System  | File                             | How to run it                                                                                       |
+| ------- | -------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Windows | `PackCreatorStudio-windows.exe`  | Double-click it. If SmartScreen appears, choose **More info**, then **Run anyway**.                   |
+| Linux   | `PackCreatorStudio-linux.tar.gz` | Extract it and run `./pack-creator-studio`, or run `./install.sh` to add it to your app menu.         |
+| macOS   | `PackCreatorStudio-macos.zip`    | Extract it and open the app. The first time, allow it in **System Settings > Privacy & Security**.    |
 
-```
-Pack Creator Studio.exe
-```
-
-The Windows application includes everything needed to run the program.
-
-The `.exe` version is created using PyInstaller.
+The programs are not code-signed, which is why Windows and macOS ask first.
 
 ---
 
 # For Developers
 
-If you want to edit, improve, or build the program yourself, the source code is available.
-
-Install the required packages:
+You need Python 3.10 or newer.
 
 ```bash
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-```
-
-Run the program:
-
-```bash
 python main.py
 ```
 
-The source code is available for learning, modifications, and improvements.
+To build the standalone program for the system you are on:
+
+```bash
+pip install -r requirements-build.txt
+pyinstaller "Pack Creator Studio.spec"
+```
+
+The result is in `dist/`. PyInstaller cannot build for another system, so GitHub
+Actions builds all three (see `.github/workflows/build.yml`). To publish a release,
+update `APP_VERSION` in `packcreator/__init__.py`, then push a matching tag:
+
+```bash
+git tag v3.0.0
+git push origin v3.0.0
+```
 
 ---
 
@@ -61,7 +69,7 @@ The source code is available for learning, modifications, and improvements.
 | Source                     | What happens                                                                                               |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `.mrpack` (Modrinth)       | Reads `modrinth.index.json`, downloads every mod it lists, and merges `overrides/` and `server-overrides/` |
-| `.zip` (CurseForge export) | Reads `manifest.json`, copies `overrides/`, and lists mods it cannot fetch in `MISSING_MODS.md`            |
+| `.zip` (CurseForge export) | Reads `manifest.json`, copies `overrides/`, and lists mods it cannot fetch in a missing-mods file            |
 | `.zip` / `.mcpack`         | Copies server-relevant contents and unwraps single top-level folders when needed                           |
 | A folder                   | Builds directly from the selected folder                                                                   |
 
@@ -222,6 +230,7 @@ packcreator/
   downloader.py          Downloads and verifies mods
   builder.py             Server pack build system
   settings.py            Settings handling
+  paths.py               Windows, Linux and macOS differences
   theme.py               UI styling
   widgets.py             Reusable UI components
   ui.py                  Main application window
@@ -255,8 +264,17 @@ Tests cover:
 * CurseForge downloads require their API system, so unavailable mods are listed in the missing mods file.
 * Downloads are limited to approved HTTPS sources.
 * Mods without side information are kept.
-* The program prevents unsafe output locations.
-* Existing non-empty folders will not be deleted without confirmation.
+* The program refuses to build into system folders, your home folder, or a folder that contains the source pack.
+* Existing non-empty folders will not be replaced without confirmation, unless the program built them and you turned the question off.
+* The old output is only replaced once a build has finished, so a cancelled or failed build leaves it alone.
+
+Settings are stored per user:
+
+| System  | Location                                              |
+| ------- | ----------------------------------------------------- |
+| Windows | `%APPDATA%\PackCreatorStudio`                         |
+| Linux   | `~/.config/PackCreatorStudio`                         |
+| macOS   | `~/Library/Application Support/PackCreatorStudio`     |
 
 ---
 

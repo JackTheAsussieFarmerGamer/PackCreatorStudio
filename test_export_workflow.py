@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 import shutil
+import sys
 import tempfile
 import threading
 import unittest
@@ -19,6 +20,8 @@ from packcreator.builder import PackBuilder, _version_key
 from packcreator.downloader import Downloader
 from packcreator.models import BuildOptions, PackFile, PackInfo
 from packcreator.modmeta import CLIENT, inspect_jar
+from packcreator import paths
+from packcreator.settings import Settings
 from packcreator.parsers import PackParseError, archive_root, inspect, is_safe_member, safe_extract
 
 
@@ -479,6 +482,110 @@ class SafetyTests(TempCase):
 
         self.assertFalse(result.ok)
         self.assertIn("Refusing to build into", result.message)
+
+    def test_refuses_to_delete_the_source_pack(self):
+        pack = make_mrpack(self.path("dl", "pack.mrpack"), DEFAULT_INDEX)
+        write(self.path("dl", "photo.txt"), "keep")
+
+        result, _output = self.build(inspect(pack), output=self.path("dl"))
+
+        self.assertFalse(result.ok)
+        self.assertIn("inside the output folder", result.message)
+        self.assertTrue(os.path.exists(pack))
+        self.assertTrue(os.path.exists(self.path("dl", "photo.txt")))
+
+    def test_failed_or_cancelled_build_keeps_the_old_output(self):
+        make_jar(self.path("pack", "mods", "carpet.jar"), "carpet")
+        info = inspect(self.path("pack"))
+        old = write(self.path("out", "mods", "old.jar"), "old")
+
+        cancel = threading.Event()
+        cancel.set()
+        result, _output = self.build(info, cancel=cancel)
+        self.assertTrue(result.cancelled)
+        with mock.patch.object(PackBuilder, "_copy_layers", side_effect=OSError("disk full")):
+            result, _output = self.build(info)
+        self.assertIn("disk full", result.message)
+
+        self.assertTrue(os.path.exists(old))
+        self.assertEqual(sorted(os.listdir(self.tmp)), ["cache", "out", "pack"]
+                         if os.path.exists(self.path("cache")) else ["out", "pack"])
+
+    def test_old_output_is_restored_when_the_swap_fails(self):
+        make_jar(self.path("pack", "mods", "carpet.jar"), "carpet")
+        old = write(self.path("out", "mods", "old.jar"), "old")
+        real = os.replace
+
+        def flaky(source, target):
+            if os.path.basename(source) == "new":
+                raise OSError("locked")
+            return real(source, target)
+
+        with mock.patch("packcreator.builder.os.replace", side_effect=flaky):
+            result, _output = self.build(inspect(self.path("pack")))
+        self.assertFalse(result.published)
+        self.assertTrue(os.path.exists(old))
+
+
+class PathTests(TempCase):
+    def test_system_and_home_folders_are_protected(self):
+        home = os.path.expanduser("~")
+        for path in (home, os.path.dirname(home), os.path.join(home, "Downloads"),
+                     os.path.abspath(os.sep)):
+            self.assertTrue(paths.is_protected(path), path)
+        self.assertFalse(paths.is_protected(os.path.join(home, "Downloads", "my-server")))
+        self.assertFalse(paths.is_protected(self.path("out")))
+
+    @unittest.skipIf(sys.platform == "win32", "POSIX paths")
+    def test_posix_top_level_folders_are_protected(self):
+        for path in ("/etc", "/usr", "/home", "/mnt"):
+            self.assertTrue(paths.is_protected(path), path)
+
+    def test_paths_from_another_system_are_ignored(self):
+        with mock.patch.object(paths.sys, "platform", "linux"):
+            self.assertEqual(paths.native_path("C:\\Users\\me\\out"), "")
+        with mock.patch.object(paths.sys, "platform", "win32"):
+            self.assertEqual(paths.native_path("/home/me/out"), "")
+        self.assertEqual(paths.native_path(self.tmp), os.path.normpath(self.tmp))
+
+    def test_settings_round_trip(self):
+        target = self.path("new", "settings.json")
+        Settings(dark=False, output_folder=self.tmp, built_outputs=[self.path("out")]).save(target)
+        loaded = Settings.load(target)
+        self.assertFalse(loaded.dark)
+        self.assertEqual(loaded.output_folder, os.path.normpath(self.tmp))
+        self.assertEqual(loaded.built_outputs, [self.path("out")])
+
+
+class PackShapeTests(TempCase):
+    def test_archive_with_only_mods_keeps_its_mods_folder(self):
+        pack = self.path("pack.zip")
+        with zipfile.ZipFile(pack, "w") as archive:
+            archive.writestr("mods/a.jar", "a")
+        _result, output = self.build(inspect(pack))
+        self.assertEqual(os.listdir(output), ["mods"])
+
+    def test_mixed_version_styles_do_not_break_the_build(self):
+        make_jar(self.path("pack", "mods", "a.jar"), "thing", "1.0")
+        make_jar(self.path("pack", "mods", "b.jar"), "thing", "v1.1")
+        result, _output = self.build(inspect(self.path("pack")))
+        self.assertTrue(result.ok, result.message)
+
+    def test_mods_folder_case_is_normalised(self):
+        make_jar(self.path("pack", "Mods", "a.jar"), "a")
+        _result, output = self.build(inspect(self.path("pack")))
+        self.assertEqual(os.listdir(output), ["mods"])
+
+    def test_pack_name_cannot_add_lines_to_the_start_script(self):
+        make_jar(self.path("pack", "mods", "a.jar"), "a")
+        _result, output = self.build(
+            inspect(self.path("pack")), BuildOptions(download_mods=False, extra_files=True),
+            pack_name="Nice\nrm -rf ~\r\ndel *",
+        )
+        for script in ("start.sh", "start.bat"):
+            with open(os.path.join(output, script), encoding="utf-8") as handle:
+                for line in handle:
+                    self.assertFalse(line.startswith(("rm ", "del ")), line)
 
 
 class FakeDownloader(Downloader):

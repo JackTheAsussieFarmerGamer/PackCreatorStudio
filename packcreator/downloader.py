@@ -16,6 +16,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 
 from . import APP_VERSION
+from .paths import default_cache_dir
 
 USER_AGENT = f"PackCreatorStudio/{APP_VERSION} (modpack server-pack builder)"
 
@@ -36,11 +37,16 @@ CHUNK = 64 * 1024
 TIMEOUT = 30
 
 
-def default_cache_dir() -> str:
-    base = os.environ.get("LOCALAPPDATA") or os.environ.get("XDG_CACHE_HOME")
-    if not base:
-        base = os.path.join(os.path.expanduser("~"), ".cache")
-    return os.path.join(base, "PackCreatorStudio", "downloads")
+class _HttpsOnlyRedirects(urllib.request.HTTPRedirectHandler):
+    """Mirrors may redirect (GitHub does), but never down to plain http."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if urllib.parse.urlparse(newurl).scheme != "https":
+            raise urllib.error.URLError("redirected to an insecure address")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_opener = urllib.request.build_opener(_HttpsOnlyRedirects)
 
 
 def url_allowed(url: str) -> bool:
@@ -141,7 +147,7 @@ class Downloader:
     def _download_to(self, url: str, target: str) -> int:
         request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
         written = 0
-        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+        with _opener.open(request, timeout=TIMEOUT) as response:
             with open(target, "wb") as handle:
                 while True:
                     if self.cancel.is_set():

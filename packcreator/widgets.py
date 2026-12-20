@@ -4,7 +4,6 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QFrame,
-    QGridLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -33,7 +32,7 @@ def restyle(widget: QWidget) -> None:
 class Card(QFrame):
     """A titled panel. Add content with `card.body.addWidget(...)`."""
 
-    def __init__(self, title: str = "", parent: QWidget | None = None):
+    def __init__(self, title: str, parent: QWidget | None = None):
         super().__init__(parent)
         self.setObjectName("card")
 
@@ -41,8 +40,8 @@ class Card(QFrame):
         outer.setContentsMargins(18, 16, 18, 18)
         outer.setSpacing(12)
 
-        if title:
-            outer.addWidget(label(title.upper(), "sectionTitle"))
+        self.title = label(title, "cardTitle")
+        outer.addWidget(self.title)
 
         self.body = QVBoxLayout()
         self.body.setContentsMargins(0, 0, 0, 0)
@@ -50,15 +49,8 @@ class Card(QFrame):
         outer.addLayout(self.body)
 
 
-class Separator(QFrame):
-    def __init__(self, parent: QWidget | None = None):
-        super().__init__(parent)
-        self.setObjectName("separator")
-        self.setFixedHeight(1)
-
-
 class DropZone(QFrame):
-    """The big dashed area at the top of the build page."""
+    """The dashed area at the top of the build page; shows the pack once loaded."""
 
     dropped = Signal(str)
     browse_file = Signal()
@@ -68,20 +60,20 @@ class DropZone(QFrame):
         super().__init__(parent)
         self.setObjectName("dropzone")
         self.setAcceptDrops(True)
-        self.setMinimumHeight(132)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 18, 20, 18)
         layout.setSpacing(4)
         layout.setAlignment(Qt.AlignCenter)
 
-        headline = label("Drop a modpack here", "value")
-        headline.setAlignment(Qt.AlignCenter)
-        layout.addWidget(headline)
-
-        hint = label(".mrpack  ·  .mcpack  ·  .zip  ·  or an extracted pack folder", "hint")
-        hint.setAlignment(Qt.AlignCenter)
-        layout.addWidget(hint)
+        self.headline = label("", "value", wrap=True)
+        self.hint = label("", "hint", wrap=True)
+        for line in (self.headline, self.hint):
+            line.setAlignment(Qt.AlignCenter)
+            # Pack names come from the pack; never interpret them as HTML.
+            line.setTextFormat(Qt.PlainText)
+            layout.addWidget(line)
+        self.reset()
 
         buttons = QHBoxLayout()
         buttons.setSpacing(8)
@@ -97,6 +89,14 @@ class DropZone(QFrame):
         layout.addLayout(buttons)
 
         self.buttons = (pick_file, pick_folder)
+
+    def reset(self) -> None:
+        self.headline.setText("Drop a modpack here")
+        self.hint.setText(".mrpack, .mcpack, .zip, or a pack folder")
+
+    def show_pack(self, name: str, details: str) -> None:
+        self.headline.setText(name)
+        self.hint.setText(details)
 
     def _set_hot(self, hot: bool) -> None:
         self.setProperty("hot", hot)
@@ -152,45 +152,6 @@ class OptionRow(QWidget):
     def setEnabled(self, value: bool) -> None:
         super().setEnabled(value)
         self.checkbox.setEnabled(value)
-
-
-class InfoGrid(QWidget):
-    """Two-column key/value readout for the detected pack details."""
-
-    def __init__(self, keys, columns: int = 3, parent: QWidget | None = None):
-        super().__init__(parent)
-        self._values: dict[str, QLabel] = {}
-
-        grid = QGridLayout(self)
-        grid.setContentsMargins(0, 0, 0, 0)
-        grid.setHorizontalSpacing(24)
-        grid.setVerticalSpacing(12)
-
-        for index, key in enumerate(keys):
-            row, column = divmod(index, columns)
-            cell = QVBoxLayout()
-            cell.setSpacing(1)
-            cell.addWidget(label(key.upper(), "sectionTitle"))
-            value = label("—", "value", wrap=True)
-            cell.addWidget(value)
-            self._values[key] = value
-            grid.addLayout(cell, row, column)
-
-        for column in range(columns):
-            grid.setColumnStretch(column, 1)
-
-    def set(self, key: str, text: str, role: str = "value") -> None:
-        widget = self._values.get(key)
-        if widget is None:
-            return
-        widget.setText(text or "—")
-        if widget.property("role") != role:
-            widget.setProperty("role", role)
-            restyle(widget)
-
-    def clear(self) -> None:
-        for key in self._values:
-            self.set(key, "—")
 
 
 class PathRow(QWidget):
