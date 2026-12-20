@@ -157,13 +157,7 @@ All checked on 2026-12-20.
    clear message below it.
 7. **Unsigned apps show warnings** on Windows and macOS. Avoiding that costs money.
 
-## Proposed stack
+## Stack decision
 
-**TypeScript with Electron for the GUI and Node for the CLI, sharing one core package.** One tool,
-electron-builder, produces the Windows installer and portable `.exe`, AppImage, `.deb`, `.rpm` and
-`.dmg`, and supports self-updates. The window looks the same everywhere because the browser engine is
-bundled, whereas Tauri uses each distro's own WebKit, a common cause of AppImage trouble. TypeScript is
-widely known, so the GUI, CLI and core can all be edited in one language with no compiler to set up.
-The cost is size, roughly 100 MB per download, against 73 MB for the v3 Linux build. Staying on Python
-would keep the existing code, but PyInstaller makes only the program itself: installers, AppImage and
-updates would each need separate tools.
+Tauri 2 with a Rust core and a TypeScript interface, chosen on 2026-12-20 over Electron and Python.
+The reasons and trade-offs are in [PRD.md](PRD.md#stack).
