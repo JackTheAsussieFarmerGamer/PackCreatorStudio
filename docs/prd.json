@@ -15,7 +15,7 @@
         "Typecheck passes"
       ],
       "priority": 1,
-      "passes": false,
+      "passes": true,
       "notes": ""
     },
     {
@@ -30,7 +30,7 @@
         "Typecheck passes"
       ],
       "priority": 2,
-      "passes": false,
+      "passes": true,
       "notes": ""
     },
     {
@@ -45,7 +45,7 @@
         "Typecheck passes"
       ],
       "priority": 3,
-      "passes": false,
+      "passes": true,
       "notes": ""
     },
     {
@@ -59,7 +59,7 @@
         "Typecheck passes"
       ],
       "priority": 4,
-      "passes": false,
+      "passes": true,
       "notes": ""
     },
     {
@@ -75,7 +75,7 @@
       ],
       "priority": 5,
       "passes": false,
-      "notes": ""
+      "notes": "Needs a real CurseForge key to test the API path."
     },
     {
       "id": "US-006",
@@ -88,7 +88,7 @@
         "Typecheck passes"
       ],
       "priority": 6,
-      "passes": false,
+      "passes": true,
       "notes": ""
     },
     {
@@ -104,7 +104,7 @@
         "Typecheck passes"
       ],
       "priority": 7,
-      "passes": false,
+      "passes": true,
       "notes": ""
     },
     {
@@ -120,7 +120,7 @@
         "Typecheck passes"
       ],
       "priority": 8,
-      "passes": false,
+      "passes": true,
       "notes": ""
     },
     {
@@ -135,7 +135,7 @@
         "Typecheck passes"
       ],
       "priority": 9,
-      "passes": false,
+      "passes": true,
       "notes": ""
     },
     {
@@ -150,7 +150,7 @@
       ],
       "priority": 10,
       "passes": false,
-      "notes": ""
+      "notes": "Every loader and version started with a small test pack. Real packs started for Fabric 1.21.1, Quilt 1.20.1 (without Raknetify, which crashes), NeoForge 1.21.1, Forge 1.20.1 and Forge 1.12.2. Not yet tried on a real Pterodactyl panel."
     },
     {
       "id": "US-011",
@@ -163,7 +163,7 @@
       ],
       "priority": 11,
       "passes": false,
-      "notes": ""
+      "notes": "Jack chose to skip the mock-ups."
     },
     {
       "id": "US-012",
@@ -178,7 +178,7 @@
       ],
       "priority": 12,
       "passes": false,
-      "notes": ""
+      "notes": "Dragging a file and the file picker have not been tried by hand."
     },
     {
       "id": "US-013",
@@ -194,7 +194,7 @@
       ],
       "priority": 13,
       "passes": false,
-      "notes": ""
+      "notes": "Tried with 168 mods, not 500. Adding files by hand in the window is not tried."
     },
     {
       "id": "US-014",
@@ -209,7 +209,7 @@
       ],
       "priority": 14,
       "passes": false,
-      "notes": ""
+      "notes": "Saving, loading and resetting settings in the window are not tried by hand."
     },
     {
       "id": "US-015",
@@ -224,7 +224,7 @@
       ],
       "priority": 15,
       "passes": false,
-      "notes": ""
+      "notes": "The button that opens the folder is not tried by hand."
     },
     {
       "id": "US-016",
@@ -240,7 +240,7 @@
         "Verify in the running app, in both themes"
       ],
       "priority": 16,
-      "passes": false,
+      "passes": true,
       "notes": ""
     },
     {
@@ -255,7 +255,7 @@
         "Verify in the running app, in both themes"
       ],
       "priority": 17,
-      "passes": false,
+      "passes": true,
       "notes": ""
     },
     {
@@ -270,7 +270,7 @@
       ],
       "priority": 18,
       "passes": false,
-      "notes": ""
+      "notes": "Works once the data files are on main."
     },
     {
       "id": "US-019",
@@ -284,7 +284,7 @@
       ],
       "priority": 19,
       "passes": false,
-      "notes": ""
+      "notes": "Needs a signing key and two published releases."
     },
     {
       "id": "US-020",
@@ -298,7 +298,7 @@
       ],
       "priority": 20,
       "passes": false,
-      "notes": ""
+      "notes": "GitHub runs it once the workflow is on main."
     },
     {
       "id": "US-021",
@@ -313,7 +313,7 @@
       ],
       "priority": 21,
       "passes": false,
-      "notes": ""
+      "notes": "The Linux packages build, and the AppImage starts on Bazzite, Ubuntu 24.04 and Arch. Windows and macOS need GitHub to build them."
     },
     {
       "id": "US-022",
@@ -327,7 +327,7 @@
         "Typecheck passes"
       ],
       "priority": 22,
-      "passes": false,
+      "passes": true,
       "notes": ""
     }
   ]

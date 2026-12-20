@@ -78,7 +78,7 @@ CurseForge packs only list numbers for their mods, so downloading them needs an 
 
 1. Sign in at [console.curseforge.com](https://console.curseforge.com/) and create an organisation.
 2. Open **API keys** and copy your key.
-3. Paste it into **App settings > CurseForge key**.
+3. Paste it into **App settings > CurseForge API key**.
 
 The key stays on your computer. It is never put in a server zip.
 

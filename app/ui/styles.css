@@ -1,7 +1,7 @@
 /* Grass, dirt and stone. The edge between the header and the page is the one
    decorative element; everything else stays plain so the mod list is easy to read. */
 :root {
-  --bg: #eceee6; --panel: #fbfcf8; --raised: #f1f3eb; --line: #d3d8c8; --line-strong: #848c78;
+  --bg: #eceee6; --panel: #fbfcf8; --raised: #f1f3eb; --line: #d3d8c8; --line-strong: #7f8773;
   --text: #20231c; --muted: #575e4e; --grass: #3a7f33; --grass-hover: #316c2b; --grass-soft: #dcebd4; --focus: #2f6f28;
   --dirt: #7d583a; --good: #2f7029; --warn: #855408; --bad: #ab3224; --bad-soft: #f7e4df;
   --edge-a: #57a348; --edge-b: #7cc96a; --edge-c: #8a6242;

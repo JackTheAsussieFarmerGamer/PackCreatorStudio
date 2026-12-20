@@ -49,7 +49,8 @@
     { "name": "MiniHUD", "ids": ["minihud"] },
     { "name": "Tweakeroo", "ids": ["tweakeroo"] },
     { "name": "Item Scroller", "ids": ["itemscroller"] },
-    { "name": "Blur", "ids": ["blur"] }
+    { "name": "Blur", "ids": ["blur"] },
+    { "name": "RuOK", "ids": ["ruok", "ruokmod"] }
   ],
   "folders": ["resourcepacks", "shaderpacks", "shaders", "screenshots", "saves", "replay_recordings", "essential", "emotes", "clientmods"],
   "files": ["options.txt", "optionsof.txt", "optionsshaders.txt", "servers.dat", "servers.dat_old", "hotbar.nbt", "realms_persistence.json", "launcher_profiles.json", "usercache.json"],
