@@ -1,0 +1,37 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Pack Creator Studio",
+  "mainBinaryName": "pack-creator-studio",
+  "identifier": "io.github.jacktheasussiefarmergamer.PackCreatorStudio",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build",
+    "devUrl": "http://localhost:1420",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      { "title": "Pack Creator Studio", "width": 1080, "height": 760, "minWidth": 720, "minHeight": 520, "visible": false }
+    ],
+    "security": {
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "appimage", "deb", "rpm", "app", "dmg"],
+    "category": "Utility",
+    "shortDescription": "Turn Minecraft modpacks into server packs",
+    "copyright": "Made by Jack The Aussie Farmer Gamer. GPL-3.0.",
+    "license": "GPL-3.0-only",
+    "homepage": "https://github.com/JackTheAsussieFarmerGamer/PackCreatorStudio",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "windows": {
+      "nsis": { "installMode": "currentUser" },
+      "webviewInstallMode": { "type": "downloadBootstrapper" }
+    }
+  },
+  "plugins": {
+    "updater": { "pubkey": "", "endpoints": [] }
+  }
+}

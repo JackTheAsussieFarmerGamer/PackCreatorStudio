@@ -1,0 +1,24 @@
+name: A mod was sorted wrong
+description: A client-only mod was kept, or a mod the server needs was left out.
+body:
+  - type: input
+    id: mod
+    attributes:
+      label: Which mod?
+      description: A link to its Modrinth or CurseForge page.
+    validations:
+      required: true
+  - type: dropdown
+    id: wrong
+    attributes:
+      label: What should the app do with it?
+      options:
+        - Leave it out, because it is client-only
+        - Keep it, because the server needs it
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: How do you know?
+      description: For example, the server log line that names it.

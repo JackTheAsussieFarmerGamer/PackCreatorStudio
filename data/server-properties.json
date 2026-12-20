@@ -1,0 +1,8 @@
+{
+  "about": "Starting values for server.properties. A value the pack already sets is kept. Memory and speed are up to the server, so they are not set here.",
+  "values": {
+    "motd": "A modded Minecraft server",
+    "allow-flight": "true",
+    "max-tick-time": "180000"
+  }
+}

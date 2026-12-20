@@ -1,0 +1,86 @@
+name: Build
+
+# Tests every push on all three systems. A tag such as v3.0.0 also builds every
+# download and puts them in a draft release for you to check and publish.
+on:
+  push:
+    branches: [main, rewrite]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # The public half of the update key. Without it, the app links to the download page instead.
+  PACKSTUDIO_UPDATE_PUBKEY: ${{ vars.PACKSTUDIO_UPDATE_PUBKEY }}
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, name: linux } # the oldest glibc we support
+          - { os: windows-latest, name: windows }
+          - { os: macos-latest, name: macos }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - uses: Swatinem/rust-cache@v2
+      - name: Install Linux libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev rpm xdg-utils flatpak xvfb
+
+      - run: npm ci
+        working-directory: app
+      - run: npm run build
+        working-directory: app
+      - name: Build the starter from its source
+        shell: bash
+        run: starter/build.sh
+      - run: cargo test --workspace
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+        if: runner.os == 'Linux'
+
+      - name: Build the app and the CLI
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          cargo build --release -p packstudio
+          signing='{}'
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then signing='{"bundle":{"createUpdaterArtifacts":true}}'; fi
+          (cd app && npx tauri build --config "$signing")
+          node scripts/collect.mjs ${{ matrix.name }}
+      - name: Build the Flatpak
+        if: runner.os == 'Linux' && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch')
+        run: packaging/flatpak/build.sh target/release/pack-creator-studio out/PackCreatorStudio-linux.flatpak
+      - uses: actions/upload-artifact@v7
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        with:
+          name: ${{ matrix.name }}
+          path: out/*
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { path: out, merge-multiple: true }
+      - run: node scripts/update-manifest.mjs out "$GITHUB_REF_NAME"
+      - run: gh release create "$GITHUB_REF_NAME" out/* --draft --generate-notes --verify-tag
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,17 @@
+{
+  "about": "The only servers the app will download from, including after a redirect. Subdomains are allowed.",
+  "hosts": [
+    "modrinth.com",
+    "api.curseforge.com",
+    "forgecdn.net",
+    "github.com",
+    "api.github.com",
+    "githubusercontent.com",
+    "gitlab.com",
+    "mojang.com",
+    "fabricmc.net",
+    "quiltmc.org",
+    "minecraftforge.net",
+    "neoforged.net"
+  ]
+}

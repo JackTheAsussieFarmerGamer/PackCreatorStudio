@@ -1,0 +1,17 @@
+[package]
+name = "pack-creator-studio"
+description = "Turn Minecraft modpacks into server packs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+packstudio-core = { path = "../../crates/core" }
+serde_json = "1"
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = { version = "2", default-features = false, features = ["xdg-portal"] }
+tauri-plugin-opener = "2"
+tauri-plugin-updater = "2"

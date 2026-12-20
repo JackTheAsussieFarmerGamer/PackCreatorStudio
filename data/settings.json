@@ -1,0 +1,33 @@
+{
+  "about": "Every setting, with its default. The app's settings screen and the CLI flags are both made from this file. To change a default in your own build, change it here.",
+  "settings": [
+    { "key": "client_mods", "group": "Mods", "label": "Client-only mods", "help": "Mods that only do something on a player's computer. Many of them stop a server from starting.", "type": "choice", "options": { "remove": "Remove", "warn": "Keep, but warn me", "keep": "Keep everything" }, "default": "remove" },
+    { "key": "client_files", "group": "Mods", "label": "Remove client-only files", "help": "Resource packs, shaders, screenshots, saves and player options.", "type": "bool", "default": true },
+    { "key": "include_optional", "group": "Mods", "label": "Include optional mods", "help": "Mods the pack says a server can do without.", "type": "bool", "default": true },
+    { "key": "remove_duplicates", "group": "Mods", "label": "Remove duplicate mods", "help": "When the same mod is in the pack twice, keep the newest.", "type": "bool", "default": true },
+    { "key": "download_mods", "group": "Mods", "label": "Download mods", "help": "Packs hold links to their mods. With this off, linked mods are only listed.", "type": "bool", "default": true },
+    { "key": "apply_overrides", "group": "Mods", "label": "Include the pack's own files", "help": "Configs, scripts and other files from the pack's overrides folders.", "type": "bool", "default": true },
+
+    { "key": "output_folder", "group": "Export", "label": "Save to", "help": "Leave empty for your Downloads folder.", "type": "folder", "default": "" },
+    { "key": "folder_name", "group": "Export", "label": "Folder name", "help": "{pack}, {version}, {mc} and {loader} are filled in for you.", "type": "text", "default": "{pack}-{version}-server" },
+    { "key": "motd", "group": "Export", "label": "Message of the day", "help": "Shown in the server list. Leave empty to use the one from the pack.", "type": "text", "default": "" },
+    { "key": "ask_replace", "group": "Export", "label": "Ask before replacing a file", "help": "With this off, an older server.jar for the same pack is replaced.", "type": "bool", "default": true },
+    { "key": "build_report", "group": "Export", "label": "Save notes next to the file", "help": "How to start the server, and what happened to every mod.", "type": "bool", "default": true },
+
+    { "key": "curseforge_key", "group": "Downloads", "label": "CurseForge API key", "help": "Needed to download mods from CurseForge packs. It stays on this computer.", "type": "secret", "default": "" },
+    { "key": "download_workers", "group": "Downloads", "label": "Downloads at once", "help": "Lower this if your connection struggles.", "type": "number", "min": 1, "max": 16, "step": 1, "default": 8 },
+    { "key": "cache_folder", "group": "Downloads", "label": "Keep downloads in", "help": "Leave empty for the normal place.", "type": "folder", "default": "" },
+
+    { "key": "refresh_versions", "group": "Updates", "label": "Refresh versions automatically", "help": "Looks for new Minecraft and loader versions once a day.", "type": "bool", "default": true },
+    { "key": "update_data", "group": "Updates", "label": "Update the client-only mod list", "help": "Gets community additions without a new version of the app.", "type": "bool", "default": true },
+    { "key": "update_app", "group": "Updates", "label": "Check for app updates", "help": "Tells you when a new version is out.", "type": "bool", "default": true },
+    { "key": "theme", "group": "Appearance", "label": "Theme", "help": "", "type": "choice", "options": { "system": "Same as my computer", "dark": "Dark", "light": "Light" }, "default": "system" },
+
+    { "key": "fallback_version", "group": "Hidden", "label": "Minecraft version when a pack does not say", "help": "", "type": "text", "default": "" },
+    { "key": "fallback_loader", "group": "Hidden", "label": "Loader when a pack does not say", "help": "", "type": "text", "default": "" },
+    { "key": "seen_intro", "group": "Internal", "label": "", "help": "", "type": "bool", "default": false },
+    { "key": "cli_welcomed", "group": "Internal", "label": "", "help": "", "type": "bool", "default": false },
+    { "key": "dismissed_update", "group": "Internal", "label": "", "help": "", "type": "text", "default": "" },
+    { "key": "seen_version", "group": "Internal", "label": "", "help": "", "type": "text", "default": "" }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Pack Creator Studio",
+  "build": { "dockerfile": "../packaging/container/Containerfile" },
+  "postCreateCommand": "cd app && npm ci",
+  "customizations": { "vscode": { "extensions": ["rust-lang.rust-analyzer", "tauri-apps.tauri-vscode"] } }
+}
