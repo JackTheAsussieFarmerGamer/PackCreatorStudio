@@ -1,0 +1,17 @@
+[workspace]
+resolver = "2"
+members = ["crates/core", "crates/cli"]
+default-members = ["crates/core", "crates/cli"]
+
+[workspace.package]
+version = "3.0.0"
+edition = "2021"
+license = "GPL-3.0-only"
+
+# Debug information would triple the size of the build folder.
+[profile.dev]
+debug = false
+
+[profile.release]
+strip = true
+lto = "thin"

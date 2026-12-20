@@ -1,0 +1,13 @@
+[package]
+name = "packstudio"
+description = "Turn Minecraft modpacks into server packs from the command line"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["string"] }
+packstudio-core = { path = "../core" }
+serde_json = "1"
+ctrlc = "3"
